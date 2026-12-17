@@ -1,0 +1,52 @@
+{
+	"name": "@giantcontext/agentic",
+	"version": "1.258.0",
+	"type": "module",
+	"private": true,
+	"description": "Durable execution for multi-step pipelines: a declared graph, a position that survives the process, and steps that run once.",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"README.md",
+		"LICENSE"
+	],
+	"scripts": {
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"typecheck": "tsc --noEmit",
+		"example": "tsx examples/quick-start.ts",
+		"example:contract": "tsx examples/with-a-contract.ts",
+		"example:flaky": "tsx --env-file=.env.local examples/with-a-flaky-provider.ts",
+		"example:gemini": "tsx --env-file=.env.local examples/with-gemini.ts",
+		"example:models": "tsx --env-file=.env.local examples/with-many-models.ts",
+		"example:outage": "tsx --env-file=.env.local examples/with-an-outage.ts",
+		"example:postgres": "tsx --env-file=.env.local examples/with-postgres.ts",
+		"example:queue": "tsx --env-file=.env.local examples/hello-world.ts",
+		"example:sql": "tsx --env-file=.env.local examples/with-a-sql-ledger.ts",
+		"chaos": "tsx examples/chaos/run.ts",
+		"build": "tsc -p tsconfig.build.json",
+		"prepare": "npm run build"
+	},
+	"devDependencies": {
+		"@google/genai": "^3.6.1",
+		"@types/pg": "^8.20.0",
+		"bullmq": "^5.76.9",
+		"ioredis": "^5.10.1",
+		"pg": "^8.20.0",
+		"tsx": "^4.23.16",
+		"typescript": "^5.3.3",
+		"vitest": "^2.0.0",
+		"@types/node": "^20.0.0"
+	},
+	"license": "MIT",
+	"engines": {
+		"node": ">=20"
+	}
+}
