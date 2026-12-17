@@ -8,7 +8,7 @@ It has no runtime dependencies. The queue, the database and the work itself
 are functions you pass in, so it runs on whatever you already use.
 
 ```ts
-import { createLedger, createRunner, defineWorkflow } from "@giantcontext/agentic";
+import { createLedger, createRunner, defineWorkflow } from "@jessejamesrich/agentic";
 
 const workflow = defineWorkflow({
 	name: "greetings",
