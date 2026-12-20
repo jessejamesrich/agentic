@@ -1,8 +1,10 @@
 # agentic
 
 Durable execution for agent pipelines. You declare a graph of steps, and the
-engine runs it so that a crash, a retry or a duplicate delivery never loses a
-step's work or pays for a model call twice.
+engine saves each step's output in the same write that moves the run on, so a
+crash, a retry or a duplicate delivery never loses a finished step's work or
+runs it again. A step still working when its process dies does run again, so
+give each model call a step of its own and it is paid for once.
 
 It has no runtime dependencies. The queue, the database and the work itself
 are functions you pass in, so it runs on whatever you already use.
