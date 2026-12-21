@@ -1,6 +1,6 @@
 {
 	"name": "@jessejamesrich/agentic",
-	"version": "1.260.0",
+	"version": "1.261.0",
 	"type": "module",
 	"private": true,
 	"description": "Durable execution for multi-step pipelines: a declared graph, a position that survives the process, and steps that run once.",

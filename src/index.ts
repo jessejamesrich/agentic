@@ -26,6 +26,7 @@ export type {
 	FailureType,
 	FanFailureType,
 	FlowType,
+	HoldSubjectType,
 	HoldType,
 	JsonObjectType,
 	JsonValueType,

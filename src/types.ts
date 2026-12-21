@@ -172,6 +172,9 @@ export type RunType = {
 	parent: { runId: string; stepKey: string; pass: string } | null;
 };
 
+/** The thing a person decides to release a held run, as the host names it: a plan and its id, say. */
+export type HoldSubjectType = { type: string; id: string };
+
 /** A step that finished and asked the run to wait before going further. */
 export type HoldType = {
 	stepKey: string;
@@ -179,6 +182,8 @@ export type HoldType = {
 	reason: string;
 	/** The step a `choice` picked before it held, kept for the release. */
 	chosen: string | null;
+	/** What the person decides, when the step named it. */
+	subject?: HoldSubjectType;
 };
 
 export type FailureType = {
@@ -288,8 +293,8 @@ export type StepContextType = {
 	assertToolAllowed: (tool: string) => void;
 	/** Throws `StepRefusedError` for a data scope this step did not declare. */
 	assertDataScopeAllowed: (scope: string) => void;
-	/** Records this step and stops the run there until `release`. */
-	hold: (reason: string) => void;
+	/** Records this step and stops the run there until `release`, naming what a person decides when there is one thing. */
+	hold: (reason: string, subject?: HoldSubjectType) => void;
 	/** Picks the step a `choice` leads to. Picking one the flow does not list fails the run. */
 	choose: (stepName: string) => void;
 	/** Ends the run as failed once this step is recorded, or its branch inside a fan. On a `fail` step it replaces the declared reason. */

@@ -40,6 +40,7 @@ import { finishedStatuses } from "./types.js";
 import type { GraphType } from "./graph.js";
 import type {
 	DispatchType,
+	HoldSubjectType,
 	JsonObjectType,
 	JsonValueType,
 	RunEventType,
@@ -215,6 +216,7 @@ export const afterStepThatHolds = (
 	run: RunType,
 	finished: FinishedStepType,
 	reason: string,
+	subject?: HoldSubjectType,
 ): WriteType | null => {
 	const { stepKey, pass, attempt, chosen, at } = finished;
 	if (!canRecord(run, recordKeyOf(stepKey, pass))) return null;
@@ -222,7 +224,13 @@ export const afterStepThatHolds = (
 		run: {
 			...withRecord(run, finished),
 			status: "held",
-			hold: { stepKey, pass, reason, chosen },
+			hold: {
+				stepKey,
+				pass,
+				reason,
+				chosen,
+				...(subject ? { subject } : {}),
+			},
 		},
 		dispatches: [],
 		events: [

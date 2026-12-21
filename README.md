@@ -172,7 +172,7 @@ const runStep = async (context) => {
 | `branch` | Inside a fan: `item`, `index`, the branch's own `outputs` by step name, and `outer` for the branch around it. Otherwise null. |
 | `branches` | For a fan's join: how each branch ended, in the order of the fan's list, as `{ index, item, stepKey, output, failed }`. Otherwise null. |
 | `loops` | Each loop the step is inside, as `{ pass, maxPasses }`, so a step can tell it is on its last pass. |
-| `hold(reason)` | Records the step and stops the run until `release`. |
+| `hold(reason, subject?)` | Records the step and stops the run until `release`. `subject`, `{ type, id }`, names the one thing a person decides, so a host can point them at it. |
 | `choose(stepName)` | Picks where a `choice` leads. |
 | `fail(reason)` | Ends the run as failed once this step is recorded, or its branch inside a fan. |
 | `assertToolAllowed(tool)`, `assertDataScopeAllowed(scope)` | Throw for a tool or data scope the step did not declare. |
@@ -318,6 +318,11 @@ return { draft };
 // later, from wherever the decision is made
 await runner.release(runId, { approved: true });
 ```
+
+When the decision is about one thing, name it: `context.hold("a person
+reviews the plan", { type: "plan", id: planId })`. The run's `hold.subject`
+carries it until the release, so a host showing the held run can link the
+person to that plan rather than to the run.
 
 `release` moves the run on and answers `true` once, however many times it is
 called. A later step that names `propose` in `reads` finds the decision in

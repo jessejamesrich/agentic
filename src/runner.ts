@@ -84,6 +84,7 @@ import type { GraphType } from "./graph.js";
 import type { FinishedStepType } from "./transitions.js";
 import type {
 	DispatchType,
+	HoldSubjectType,
 	JsonObjectType,
 	JsonValueType,
 	RunEventType,
@@ -99,6 +100,7 @@ import type {
 /** What a handler did besides return: asked to hold, chose a step, or read what it had not declared. */
 type HandlerAsksType = {
 	holdReason: string | null;
+	holdSubject: HoldSubjectType | undefined;
 	chosen: string | null;
 	undeclaredRead: string | null;
 	failReason: string | null;
@@ -165,8 +167,9 @@ const contextFor = (
 		loops: loopsAround(graph, run, dispatch.stepKey),
 		assertToolAllowed: (tool) => assertToolAllowed(step, tool),
 		assertDataScopeAllowed: (scope) => assertDataScopeAllowed(step, scope),
-		hold: (reason) => {
+		hold: (reason, subject) => {
 			asks.holdReason = reason;
+			asks.holdSubject = subject;
 		},
 		choose: (stepName) => {
 			asks.chosen = stepName;
@@ -481,6 +484,7 @@ export const createRunner = (
 			const maxAttempts = step.maxAttempts ?? defaultMaxAttempts;
 			const asks: HandlerAsksType = {
 				holdReason: null,
+				holdSubject: undefined,
 				chosen: null,
 				undeclaredRead: null,
 				failReason: null,
@@ -551,7 +555,7 @@ export const createRunner = (
 					asks.chosen === null ? undefined : { chose: asks.chosen },
 				);
 				const finished = finish(output);
-				const { holdReason } = asks;
+				const { holdReason, holdSubject } = asks;
 				const { flow } = step;
 				// A step fails its run by its flow or by asking to; what it asked with wins.
 				const failReason =
@@ -587,7 +591,12 @@ export const createRunner = (
 							return afterBranchEnd(graph, current, fan, finished);
 						if (fan) return afterBranchStep(graph, current, finished);
 						if (holdReason !== null)
-							return afterStepThatHolds(current, finished, holdReason);
+							return afterStepThatHolds(
+								current,
+								finished,
+								holdReason,
+								holdSubject,
+							);
 						return afterStep(graph, current, finished);
 					},
 					run,
