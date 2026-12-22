@@ -9,6 +9,8 @@ give each model call a step of its own and it is paid for once.
 It has no runtime dependencies. The queue, the database and the work itself
 are functions you pass in, so it runs on whatever you already use.
 
+Built for [Giant Context](https://giantcontext.com/en), an autonomous marketing system, where it runs in production.
+
 ```ts
 import { createLedger, createRunner, defineWorkflow } from "@jessejamesrich/agentic";
 
