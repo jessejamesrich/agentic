@@ -5,8 +5,9 @@
  *
  * It keeps the one rule a ledger owes the engine: a save naming an older
  * revision is refused. On top of that it records a fault whenever a write
- * removes a record, changes a record's output, or moves a run out of a
- * finished status by anything but a resume. Those are wrong whatever the run
+ * removes a record, other than one a later pass of its step replaces in the
+ * same write, changes a record's output, or moves a run out of a finished
+ * status by anything but a resume. Those are wrong whatever the run
  * looks like at the end, so they are caught as they happen.
  */
 
@@ -42,12 +43,27 @@ const statusFault = (before: RunType, after: RunType): string | null => {
 		: `saveRun: status ${before.status} became ${after.status}`;
 };
 
+/** The step key a record key belongs to, without its pass. */
+const stepKeyOfRecord = (key: string): string => key.split("@")[0] ?? key;
+
+/** Whether the same write added a later pass of the step, which replaces this record in a loop that keeps only its latest pass. */
+const replacedIn = (key: string, before: RunType, after: RunType): boolean =>
+	Object.keys(after.records).some(
+		(added) =>
+			before.records[added] === undefined &&
+			stepKeyOfRecord(added) === stepKeyOfRecord(key),
+	);
+
 const recordFaults = (before: RunType, after: RunType): string[] => {
 	const faults: string[] = [];
 	for (const [key, record] of Object.entries(before.records)) {
 		const written = after.records[key];
-		if (!written) faults.push(`saveRun: record ${key} disappeared`);
-		else if (JSON.stringify(written.output) !== JSON.stringify(record.output))
+		if (!written) {
+			if (!replacedIn(key, before, after))
+				faults.push(`saveRun: record ${key} disappeared`);
+		} else if (
+			JSON.stringify(written.output) !== JSON.stringify(record.output)
+		)
 			faults.push(
 				`saveRun: record ${key} rewritten from ${shown(record.output)} to ${shown(written.output)}`,
 			);

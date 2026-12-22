@@ -70,6 +70,15 @@ export type FlowType =
 			exit: string;
 			/** How long the queue should wait before each pass after the first. */
 			waitMs?: number;
+			/**
+			 * Whether the run keeps every pass of the loop or only the latest.
+			 * Absent, every pass is kept, for a loop whose steps read the passes
+			 * before them, such as a conversation or a tally. `"latest"`: a step
+			 * on a later pass replaces its own record from the pass before, so a
+			 * loop that waits on something outside the run, however long, keeps
+			 * one record per step and a count of how many times it ran.
+			 */
+			keep?: "latest";
 	  };
 
 /** `collect` records a `StepFailureType` as a failed branch's output and carries on. `failRun` passes the failure out, to the nearest fan around this one that collects, or else to the run, which fails. */
@@ -136,6 +145,8 @@ export type StepRecordType = {
 	/** How many times the step had thrown before this attempt succeeded. */
 	attempt: number;
 	output: JsonValueType;
+	/** How many passes this step has run, for a step in a loop that keeps only its latest pass. */
+	runs?: number;
 	/** The steps this one dispatched, kept so a redelivery can dispatch them again. */
 	dispatched?: { stepKey: string; pass: string }[];
 	/** What `release` was given, on the record of the step that held. */
@@ -223,6 +234,8 @@ export type DispatchType = {
 	pass: string;
 	/** How long the queue should hold the job before delivering it. Set for a loop that declares `waitMs`. */
 	delayMs?: number;
+	/** The pass of this step's record that the job will replace, in a loop that keeps only its latest pass. A queue can take up that pass's job again instead of adding one. */
+	replaces?: string;
 };
 
 /** How one branch of a fan ended, as its join sees it. */

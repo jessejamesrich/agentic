@@ -200,6 +200,11 @@ const loopFaults = ({ steps }: WorkflowType): string[] => {
 		if (step.flow.kind !== "loop") continue;
 		if (step.flow.maxPasses < 1)
 			faults.push(`${step.name} loops with maxPasses below 1`);
+		const keep: unknown = step.flow.keep;
+		if (keep !== undefined && keep !== "latest")
+			faults.push(
+				`${step.name} keeps ${JSON.stringify(keep)}, and a loop keeps either every pass or "latest"`,
+			);
 		if (
 			declared.has(step.flow.back) &&
 			!forwardFrom(steps, step.flow.back).has(step.name)

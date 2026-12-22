@@ -27,14 +27,17 @@ import {
 	failedChildrenKey,
 	fanEndedKey,
 	fanTotalKey,
+	passOfRecordKey,
+	passReplaces,
 	pathOf,
 	recordKeyOf,
 	stepKeyAt,
 	triesKey,
+	withoutPass,
 } from "./keys.js";
 import { fanItems } from "./graph.js";
 import { countPass, passFor } from "./passes.js";
-import { currentDispatch, pendingDispatches } from "./pending.js";
+import { currentDispatch, dispatchOf, pendingDispatches } from "./pending.js";
 import { finishedStatuses } from "./types.js";
 
 import type { GraphType } from "./graph.js";
@@ -66,6 +69,8 @@ export type FinishedStepType = {
 	/** The step a `choice` picked, or null. */
 	chosen: string | null;
 	at: string;
+	/** The loops counting the step that keep only their latest pass: its record replaces the one an earlier pass of them wrote. */
+	replacesOn?: readonly string[];
 };
 
 /** The job that wakes the step waiting on a run that is over, when another run started it. */
@@ -81,19 +86,46 @@ export const parentWake = (run: RunType): DispatchType[] =>
 const canRecord = (run: RunType, recordKey: string): boolean =>
 	run.status === "running" && run.records[recordKey] === undefined;
 
-const withRecord = (run: RunType, finished: FinishedStepType): RunType => ({
-	...run,
-	updatedAt: finished.at,
-	records: {
-		...run.records,
-		[recordKeyOf(finished.stepKey, finished.pass)]: {
-			completedAt: finished.at,
-			sequence: run.revision,
-			attempt: finished.attempt,
-			output: finished.output,
-		},
-	},
-});
+/** The records an earlier pass of the step wrote that this one replaces, in a loop that keeps only its latest pass. */
+const replacedBy = (run: RunType, finished: FinishedStepType): string[] =>
+	(finished.replacesOn ?? []).length === 0
+		? []
+		: Object.keys(run.records).filter(
+				(key) =>
+					withoutPass(key) === finished.stepKey &&
+					passReplaces(
+						finished.pass,
+						passOfRecordKey(key),
+						finished.replacesOn ?? [],
+					),
+			);
+
+/**
+ * Writes a finished step's record. In a loop that keeps only its latest pass
+ * it replaces the step's record from the pass before, with the tries and the
+ * child run noted under that record, and counts the passes the step has run.
+ */
+const withRecord = (run: RunType, finished: FinishedStepType): RunType => {
+	const replaced = replacedBy(run, finished);
+	const records = { ...run.records };
+	const internal = { ...run.internal };
+	let runs = 1;
+	for (const key of replaced) {
+		runs = Math.max(runs, (records[key]?.runs ?? 1) + 1);
+		delete records[key];
+		delete internal[triesKey(key)];
+		delete internal[childKey(key)];
+		delete internal[failedChildrenKey(key)];
+	}
+	records[recordKeyOf(finished.stepKey, finished.pass)] = {
+		completedAt: finished.at,
+		sequence: run.revision,
+		attempt: finished.attempt,
+		output: finished.output,
+		...((finished.replacesOn ?? []).length > 0 ? { runs } : {}),
+	};
+	return { ...run, updatedAt: finished.at, records, internal };
+};
 
 /** Writes the steps a recorded step dispatched into its record. */
 const withDispatched = (
@@ -107,6 +139,9 @@ const withDispatched = (
 		stepKey,
 		pass: passFor(graph, run, stepKey),
 	}));
+	const dispatches = dispatched.map((target) =>
+		dispatchOf(graph, run, target.stepKey, target.pass),
+	);
 	return {
 		run: record
 			? {
@@ -117,7 +152,7 @@ const withDispatched = (
 					},
 				}
 			: run,
-		dispatches: dispatched.map((target) => ({ runId: run.id, ...target })),
+		dispatches,
 	};
 };
 
@@ -256,7 +291,8 @@ export const afterBranchStep = (
 	const recordKey = recordKeyOf(stepKey, pass);
 	if (!canRecord(run, recordKey)) return null;
 	const path = pathOf(stepKey);
-	const internal = { ...run.internal };
+	const recorded = withRecord(run, finished);
+	const internal = { ...recorded.internal };
 	const { flow } = step;
 	const inBranch = (stepName: string): string[] => [stepKeyAt(stepName, path)];
 
@@ -273,12 +309,7 @@ export const afterBranchStep = (
 	if (flow.kind === "fan") following = startFan(internal, step, path, output);
 
 	return afterWait(
-		withDispatched(
-			{ ...withRecord(run, finished), internal },
-			recordKey,
-			following,
-			graph,
-		),
+		withDispatched({ ...recorded, internal }, recordKey, following, graph),
 		waitMs,
 	);
 };

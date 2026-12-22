@@ -11,17 +11,81 @@
 import {
 	countOf,
 	fanTotalKey,
+	passOfRecordKey,
+	passReplaces,
 	pathOf,
 	recordKeyOf,
 	stepKeyAt,
 	stepNameOf,
+	withoutPass,
 } from "./keys.js";
 import { passFor } from "./passes.js";
 
 import type { GraphType } from "./graph.js";
-import type { DispatchType, RunType } from "./types.js";
+import type { DispatchType, RunType, StepRecordType } from "./types.js";
 
 type TargetType = { stepKey: string; pass: string };
+
+/** The pass of the record a step on this pass will replace, in a loop that keeps only its latest pass. */
+const replacedPassOf = (
+	graph: GraphType,
+	run: RunType,
+	stepKey: string,
+	pass: string,
+): string | undefined => {
+	const keeping = graph.loopsKeepingLatest(stepNameOf(stepKey));
+	if (keeping.length === 0) return undefined;
+	const earlier = Object.keys(run.records).find(
+		(key) =>
+			withoutPass(key) === stepKey &&
+			passReplaces(pass, passOfRecordKey(key), keeping),
+	);
+	return earlier === undefined ? undefined : passOfRecordKey(earlier);
+};
+
+/** The job for a step on a pass, naming the pass it replaces when its loop keeps only the latest. */
+export const dispatchOf = (
+	graph: GraphType,
+	run: RunType,
+	stepKey: string,
+	pass: string,
+): DispatchType => {
+	const replaces = replacedPassOf(graph, run, stepKey, pass);
+	return {
+		runId: run.id,
+		stepKey,
+		pass,
+		...(replaces === undefined ? {} : { replaces }),
+	};
+};
+
+/** The newest record of a step from another pass of the loops that keep only their latest, which is the one that replaced this pass. */
+const replacingRecordOf = (
+	graph: GraphType,
+	run: RunType,
+	stepKey: string,
+	pass: string,
+): StepRecordType | undefined => {
+	const keeping = graph.loopsKeepingLatest(stepNameOf(stepKey));
+	return Object.entries(run.records)
+		.filter(
+			([key]) =>
+				withoutPass(key) === stepKey &&
+				passReplaces(passOfRecordKey(key), pass, keeping),
+		)
+		.sort(([, left], [, right]) => right.sequence - left.sequence)[0]?.[1];
+};
+
+/** Whether a step's job is for a pass its loop has since replaced, which a delivery has nothing left to do for. */
+export const isReplacedPass = (
+	graph: GraphType,
+	run: RunType,
+	stepKey: string,
+	pass: string,
+): boolean =>
+	graph.loopsKeepingLatest(stepNameOf(stepKey)).length > 0 &&
+	run.records[recordKeyOf(stepKey, pass)] === undefined &&
+	pass !== passFor(graph, run, stepKey);
 
 /** The dispatch for a run's current step, or none when a fan is open or the run is not running. */
 export const currentDispatch = (
@@ -31,11 +95,12 @@ export const currentDispatch = (
 	run.status !== "running" || graph.fanStartingAt(run.currentStep)
 		? []
 		: [
-				{
-					runId: run.id,
-					stepKey: run.currentStep,
-					pass: passFor(graph, run, run.currentStep),
-				},
+				dispatchOf(
+					graph,
+					run,
+					run.currentStep,
+					passFor(graph, run, run.currentStep),
+				),
 			];
 
 /** Whether a failure has ended a branch around a step: a fan's join is recorded already, or the run has left its outermost fan. */
@@ -74,11 +139,16 @@ const unrecordedTargets = (
 	targets: readonly TargetType[],
 ): DispatchType[] =>
 	targets.flatMap((target) => {
-		const record = run.records[recordKeyOf(target.stepKey, target.pass)];
+		// A later pass replaced this one's record: the branch went on from the record that replaced it.
+		const replaced = isReplacedPass(graph, run, target.stepKey, target.pass);
+		const record = replaced
+			? replacingRecordOf(graph, run, target.stepKey, target.pass)
+			: run.records[recordKeyOf(target.stepKey, target.pass)];
 		if (record) return unrecordedTargets(graph, run, record.dispatched ?? []);
+		if (replaced) return [];
 		return inEndedBranch(graph, run, target.stepKey)
 			? []
-			: [{ runId: run.id, ...target }];
+			: [dispatchOf(graph, run, target.stepKey, target.pass)];
 	});
 
 /** Every job a run is waiting on: its current step, or the step each open branch has reached. */

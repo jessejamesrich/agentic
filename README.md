@@ -98,8 +98,8 @@ one record, so it suits runs of hundreds or a few thousand steps, not millions.
 | fan | A step that starts a branch for each item of a list. |
 | branch | The steps one item of a fan walks, up to an `end`. |
 | join | The step that runs once every branch of a fan has ended. |
-| record | What a finished step left behind: its output, and when. |
-| dispatch | One job for the queue: this step of this run, on this pass. |
+| record | What a finished step left behind: its output, and when. One per step and pass, or one per step in a loop that keeps only its latest pass. |
+| dispatch | One job for the queue: this step of this run, on this pass, and the pass it replaces when its loop keeps only the latest. |
 | ledger | Where runs are kept. Three functions you provide. |
 
 ## Declaring a workflow
@@ -134,7 +134,13 @@ cycle with nothing to end it.
 - **`loop`** goes back to `back` until it has counted `maxPasses`, then leads
   to `exit`. A cycle must go through a loop step, because that is the only thing
   that counts passes. Add `waitMs` and the queue is asked to hold each pass
-  after the first for that long, which is how a loop polls.
+  after the first for that long, which is how a loop polls. A run keeps every
+  pass, each step's record under its own pass. Add `keep: "latest"` for a loop
+  that waits on something outside the run, a DNS record or a payment, for as
+  long as it takes: a step on a later pass then replaces its own record from
+  the pass before, so the run holds one record per step, with `runs` counting
+  its passes, however many times the loop goes round. Leave it off when later
+  steps read every pass, as a conversation or a tally does.
 
 A branch is not limited to one step. It is the `branch` step and whatever
 follows it up to an `end`: more steps, choices, loops, and fans of its own.
@@ -165,8 +171,8 @@ const runStep = async (context) => {
 | `pass` | Which time round each loop, as `review=1`, or `0` outside every loop. |
 | `attempt` | How many times this step has thrown on this pass. The first try is 0. |
 | `input` | What the run was started with. |
-| `outputs` | The output of each step named in `reads`, by record key. |
-| `latest` | The newest output of each step named in `reads`, by step name. Use it for a step a loop ran more than once. |
+| `outputs` | The output of each step named in `reads`, by record key. Under a loop that keeps only its latest pass, one per step. |
+| `latest` | The newest output of each step named in `reads`, by step name. Use it for a step a loop ran more than once: on a later pass, before a step runs again, it is the pass before's. |
 | `failures` | The steps named in `reads` that failed without failing the run, each with its `reason`, and the error's name and code. |
 | `decisions` | What `release` was given for each step named in `reads` that held. |
 | `branch` | Inside a fan: `item`, `index`, the branch's own `outputs` by step name, and `outer` for the branch around it. Otherwise null. |
@@ -369,6 +375,10 @@ Four things matter, whatever the queue:
 - **Give the queue more deliveries than `maxAttempts`.** The engine decides when
   a step is out of attempts. A queue that gives up first strands the run.
 - **Remove finished jobs**, so `requeue` can enqueue a step under the same key.
+  A job for a loop that keeps only its latest pass names the pass it replaces
+  as `replaces`. A queue can take that pass's finished job up again rather than
+  add one, so a loop that waits a year leaves one job per step. Leave
+  `replaces` out of the key. A late delivery of a replaced pass does nothing.
 
 A queue that wants to name a job, or key it on what it is for, can ask which
 item a branch step belongs to: `branchItemOf(workflow, run, dispatch.stepKey)`
@@ -410,6 +420,11 @@ That `WHERE` is the one rule everything rests on. When two workers write the
 same run, the second is refused, reloads and builds its write again. It is what
 makes a fan join exactly once.
 
+Write the run's records as they are, never merged with what is stored. They are
+not append-only: a step in a loop that keeps only its latest pass replaces its
+record from the pass before, so a save can drop a record in the same write
+that adds the step's newer one.
+
 `checkLedger` runs your ledger through each of those promises and returns every
 fault as a sentence. Call it from your own tests:
 
@@ -429,7 +444,10 @@ anywhere.
 `runner.requeue(runId)` reads where the run stands and enqueues every job it is
 waiting on: its current step, or with a fan open, the step each unfinished
 branch has reached. It is safe to call at any time, since a job for a step that
-already ran does nothing. Call it when `start` throws after the run exists, and
+already ran does nothing. Neither does a job for a pass a later one replaced:
+`requeue` follows the newer record to where the branch went, and a late
+delivery of the replaced pass, or a second worker still finishing it, is
+refused, so the old pass is never written back over the new. Call it when `start` throws after the run exists, and
 from a sweep over runs that have not moved for a while.
 
 A run given a `deadlineAt` fails once that time has passed, and the failure is
@@ -450,7 +468,8 @@ progressOf(workflow, await ledger.loadRun(runId));
 ```
 
 `done` is the step runs recorded and `expected` is how many the run looks set
-to make in all. It is an estimate until the run ends: a fan's size is unknown
+to make in all. A loop that keeps only its latest pass counts each step once,
+so a run waiting in one reads the same on every pass. It is an estimate until the run ends: a fan's size is unknown
 until its step has run, a choice may take a shorter way, and a loop is counted
 for one pass until it goes round again. `done` never passes `expected`.
 
@@ -477,7 +496,8 @@ A run remembers the `name` and `version` of the workflow it started on. A
 runner holding a different version refuses its steps and fails the run
 recoverably. Keep a runner for the old version alive until its runs have
 finished, or change the version only when the graph change is one old runs can
-survive and `resume` them on the new runner.
+survive and `resume` them on the new runner. Adding `keep: "latest"` to a loop is
+one: a run already going round starts replacing on its next pass.
 
 ## Chaos testing
 
@@ -488,6 +508,9 @@ two runs must end with the same records, status, position and counters, and so
 must every child run their steps started. The workflows include fans inside
 fans, fans that run in order, steps done by child runs that fail and are
 tried again, and failures in branches that lead to the workflow's `onError`.
+Every looping workflow runs a second time with its loops keeping only their
+latest pass, under the same chaos and under stalled duplicates, where a late
+delivery of a replaced pass is the case to break.
 
 ```sh
 npm run chaos                # every scenario, 20 seeds, a few minutes
@@ -496,6 +519,8 @@ npm run chaos -- 40 1 deep   # 40 seeds from seed 1, scenarios named deep*
 
 It prints one line per scenario and exits 1 when any seed failed. To test your
 own ledger, use it as a model: put the ledger behind `examples/chaos/store.ts`.
+That store faults any write that drops a record, except one a later pass of
+its step replaces in the same write.
 
 ## Examples
 

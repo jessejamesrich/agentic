@@ -50,6 +50,7 @@ import { loopsAround } from "./passes.js";
 import {
 	currentDispatch,
 	inEndedBranch,
+	isReplacedPass,
 	pendingDispatches,
 } from "./pending.js";
 import { retryDelayMs, retrySpanMs } from "./retry.js";
@@ -81,7 +82,7 @@ import {
 } from "./types.js";
 
 import type { GraphType } from "./graph.js";
-import type { FinishedStepType } from "./transitions.js";
+import type { FinishedStepType, WriteType } from "./transitions.js";
 import type {
 	DispatchType,
 	HoldSubjectType,
@@ -455,6 +456,11 @@ export const createRunner = (
 				await enqueueAgain(parentWake(run), attempt, at);
 				return;
 			}
+			// A pass a later one replaced has its work in the newer record, so this delivery has none left.
+			if (isReplacedPass(graph, run, stepKey, pass)) {
+				say("stepReplayed");
+				return;
+			}
 			// A held run has nothing in flight, so this is the step that held, redelivered.
 			if (run.status === "held") {
 				say("stepReplayed");
@@ -474,6 +480,24 @@ export const createRunner = (
 				);
 				return;
 			}
+			/**
+			 * Every write this delivery makes. A write for a pass a later one has
+			 * replaced would put the old pass back over the new, so it is refused
+			 * as a write for a recorded step is. Two deliveries of one step can
+			 * run at once, and the second may finish after the loop moved on.
+			 */
+			const stepCommit = (
+				buildWrite: (current: RunType) => WriteType | null,
+				loaded?: RunType,
+			): Promise<boolean> =>
+				commit(
+					runId,
+					(current) =>
+						isReplacedPass(graph, current, stepKey, pass)
+							? null
+							: buildWrite(current),
+					loaded,
+				);
 			// A step in a branch that a failure has already ended does no work.
 			if (inEndedBranch(graph, run, stepKey)) return;
 			const fan = path.length > 0 ? graph.fanOf(step.name) : undefined;
@@ -489,6 +513,7 @@ export const createRunner = (
 				undeclaredRead: null,
 				failReason: null,
 			};
+			const replacesOn = graph.loopsKeepingLatest(step.name);
 			const finish = (output: JsonValueType): FinishedStepType => ({
 				step,
 				stepKey,
@@ -497,6 +522,7 @@ export const createRunner = (
 				output,
 				chosen: asks.chosen,
 				at,
+				...(replacesOn.length > 0 ? { replacesOn } : {}),
 			});
 
 			/** Settles a step that is out of attempts: its onError step, a collected failure, or a failed run. */
@@ -507,8 +533,7 @@ export const createRunner = (
 				const failure = failureOutput(reason, error);
 				const onError = graph.errorStepOf(step.name);
 				if (onError !== undefined) {
-					await commit(
-						runId,
+					await stepCommit(
 						(current) =>
 							afterStepError(graph, current, finish(failure), onError),
 						run,
@@ -516,8 +541,7 @@ export const createRunner = (
 					return;
 				}
 				if (catcher) {
-					await commit(
-						runId,
+					await stepCommit(
 						(current) =>
 							afterBranchFailure(
 								graph,
@@ -531,8 +555,7 @@ export const createRunner = (
 					return;
 				}
 				if (branchErrorStep !== undefined) {
-					await commit(
-						runId,
+					await stepCommit(
 						(current) =>
 							afterBranchFailureToError(
 								graph,
@@ -560,47 +583,43 @@ export const createRunner = (
 				// A step fails its run by its flow or by asking to; what it asked with wins.
 				const failReason =
 					asks.failReason ?? (flow.kind === "fail" ? flow.reason : null);
-				await commit(
-					runId,
-					(current) => {
-						if (failReason !== null) {
-							const failure: StepFailureType = {
-								failed: true,
-								reason: failReason,
-								output,
-							};
-							if (catcher)
-								return afterBranchFailure(
-									graph,
-									current,
-									catcher,
-									finished,
-									failure,
-								);
-							if (branchErrorStep !== undefined)
-								return afterBranchFailureToError(
-									graph,
-									current,
-									finished,
-									failure,
-									branchErrorStep,
-								);
-							return afterStepThatFails(current, finished, failReason);
-						}
-						if (fan && flow.kind === "end")
-							return afterBranchEnd(graph, current, fan, finished);
-						if (fan) return afterBranchStep(graph, current, finished);
-						if (holdReason !== null)
-							return afterStepThatHolds(
+				await stepCommit((current) => {
+					if (failReason !== null) {
+						const failure: StepFailureType = {
+							failed: true,
+							reason: failReason,
+							output,
+						};
+						if (catcher)
+							return afterBranchFailure(
+								graph,
+								current,
+								catcher,
+								finished,
+								failure,
+							);
+						if (branchErrorStep !== undefined)
+							return afterBranchFailureToError(
+								graph,
 								current,
 								finished,
-								holdReason,
-								holdSubject,
+								failure,
+								branchErrorStep,
 							);
-						return afterStep(graph, current, finished);
-					},
-					run,
-				);
+						return afterStepThatFails(current, finished, failReason);
+					}
+					if (fan && flow.kind === "end")
+						return afterBranchEnd(graph, current, fan, finished);
+					if (fan) return afterBranchStep(graph, current, finished);
+					if (holdReason !== null)
+						return afterStepThatHolds(
+							current,
+							finished,
+							holdReason,
+							holdSubject,
+						);
+					return afterStep(graph, current, finished);
+				}, run);
 			};
 
 			// A step whose child run was already asked for waits on that run and does no work of its own.
@@ -639,8 +658,7 @@ export const createRunner = (
 					say("stepFailed", { reason });
 					// A failed child is a failed attempt; a cancelled one was stopped on purpose and is not tried again.
 					if (child.status === "failed" && attempt + 1 < maxAttempts) {
-						const counted = await commit(
-							runId,
+						const counted = await stepCommit(
 							(current) =>
 								afterChildFailed(current, recordKey, failedBefore, at),
 							run,
@@ -688,8 +706,7 @@ export const createRunner = (
 				const outOfAttempts =
 					error instanceof NoRetryError || attempt + 1 >= maxAttempts;
 				if (!outOfAttempts) {
-					await commit(
-						runId,
+					await stepCommit(
 						(current) => afterFailedAttempt(current, recordKey, at),
 						run,
 					);
@@ -717,8 +734,7 @@ export const createRunner = (
 				!Array.isArray(output)
 					? output
 					: { value: output };
-			const noted = await commit(
-				runId,
+			const noted = await stepCommit(
 				(current) =>
 					afterChildAsked(
 						current,

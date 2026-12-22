@@ -13,7 +13,7 @@
 
 import { defineWorkflow } from "../../src";
 
-import type { FlowType, StepType } from "../../src";
+import type { FlowType, StepType, WorkflowType } from "../../src";
 
 const step = (
 	name: string,
@@ -400,3 +400,23 @@ export const batched = defineWorkflow({
 		step("done", { kind: "end" }, ["gather", "audit", "flag"]),
 	],
 });
+
+/**
+ * A workflow with every loop keeping only its latest pass. Under chaos a pass
+ * replaced while one of its jobs is still out there is the case to break: the
+ * late job must do nothing, and a lost one must be found on the pass reached.
+ */
+const keepingLatest = (workflow: WorkflowType): WorkflowType =>
+	defineWorkflow({
+		...workflow,
+		name: `${workflow.name}-latest`,
+		steps: workflow.steps.map((one) =>
+			one.flow.kind === "loop"
+				? { ...one, flow: { ...one.flow, keep: "latest" as const } }
+				: one,
+		),
+	});
+
+export const deepLatest = keepingLatest(deep);
+export const mixedLatest = keepingLatest(mixed);
+export const roundsLatest = keepingLatest(rounds);

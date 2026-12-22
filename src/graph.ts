@@ -184,6 +184,8 @@ export type GraphType = {
 	depthOf: (stepName: string) => number;
 	/** The loops whose pass a step's record is keyed by, itself included when it is a loop. */
 	loopsCounting: (stepName: string) => readonly string[];
+	/** The loops counting a step that keep only their latest pass, across whose passes its record is replaced. */
+	loopsKeepingLatest: (stepName: string) => readonly string[];
 	/** The steps a loop repeats, without the loop step itself. */
 	loopBody: (loopName: string) => ReadonlySet<string>;
 	/** The fan step that started branches at this step, when one did. */
@@ -260,6 +262,11 @@ export const createGraph = (workflow: WorkflowType): GraphType => {
 		fanOf: (stepName) => fanByStep.get(stepName),
 		depthOf,
 		loopsCounting: (stepName) => counting.get(stepName) ?? [],
+		loopsKeepingLatest: (stepName) =>
+			(counting.get(stepName) ?? []).filter((loopName) => {
+				const loop = byName.get(loopName);
+				return loop?.flow.kind === "loop" && loop.flow.keep === "latest";
+			}),
 		loopBody: (loopName) =>
 			new Set(
 				[...(bodies.get(loopName) ?? [])].filter(

@@ -40,6 +40,42 @@ export const pathOf = (key: string): number[] =>
 export const recordKeyOf = (stepKey: string, pass: string): string =>
 	pass === firstPass ? stepKey : `${stepKey}${passSeparator}${pass}`;
 
+/** The pass a record key was written on, `0` for a step no loop contains. */
+export const passOfRecordKey = (key: string): string => {
+	const cut = key.indexOf(passSeparator);
+	return cut === -1 ? firstPass : key.slice(cut + 1);
+};
+
+/** Each loop's count in a pass, as `outer=1,inner=0` reads. */
+const passCounts = (pass: string): Map<string, string> =>
+	new Map(
+		pass === firstPass
+			? []
+			: pass.split(",").map((part) => {
+					const cut = part.lastIndexOf("=");
+					return [part.slice(0, cut), part.slice(cut + 1)] as const;
+				}),
+	);
+
+/**
+ * Whether two passes of one step differ only in loops that keep their latest
+ * pass, so the later record replaces the earlier: a loop that keeps every pass
+ * keeps them apart.
+ */
+export const passReplaces = (
+	pass: string,
+	earlier: string,
+	keepingLatest: readonly string[],
+): boolean => {
+	if (pass === earlier || keepingLatest.length === 0) return false;
+	const now = passCounts(pass);
+	const before = passCounts(earlier);
+	return [...now].every(
+		([loopName, count]) =>
+			keepingLatest.includes(loopName) || before.get(loopName) === count,
+	);
+};
+
 /** Whether one path leads to the other: the same branch, one around it or one inside it. */
 export const onSamePath = (
 	left: readonly number[],
