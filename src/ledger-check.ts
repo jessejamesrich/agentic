@@ -40,10 +40,33 @@ const runWith = (id: string, records: RunType["records"] = {}): RunType => ({
 	failure: null,
 	output: null,
 	parent: null,
+	messages: [],
 });
 
+const sent: RunType["messages"] = [
+	{
+		id: "first",
+		index: 0,
+		body: { said: "skip the next one" },
+		sentAt: "2026-01-01T00:00:00.000Z",
+		readAt: { stepKey: "first", pass: "0" },
+		answer: { action: "skip", reason: "asked to" },
+	},
+];
+
+/** A value with every object's keys sorted, since a ledger on jsonb gives keys back in its own order. */
+const sortedKeys = (value: unknown): unknown => {
+	if (Array.isArray(value)) return value.map(sortedKeys);
+	if (value === null || typeof value !== "object") return value;
+	return Object.fromEntries(
+		Object.entries(value)
+			.sort(([left], [right]) => left.localeCompare(right))
+			.map(([key, inner]) => [key, sortedKeys(inner)]),
+	);
+};
+
 const same = (left: unknown, right: unknown): boolean =>
-	JSON.stringify(left) === JSON.stringify(right);
+	JSON.stringify(sortedKeys(left)) === JSON.stringify(sortedKeys(right));
 
 const threw = async (work: () => Promise<unknown>): Promise<boolean> => {
 	try {
@@ -95,11 +118,18 @@ const checkSave = async (
 	const run = runWith(`${id}-save`);
 	await ledger.createRun(run);
 
-	if (!(await ledger.saveRun({ ...run, currentStep: "second" }, 0)))
+	if (
+		!(await ledger.saveRun(
+			{ ...run, currentStep: "second", messages: sent },
+			0,
+		))
+	)
 		return ["saveRun refused a write naming the revision the run is at"];
 	const after = await ledger.loadRun(run.id);
 	if (after?.currentStep !== "second")
 		faults.push("saveRun answered true and the change is not there");
+	if (!same(after?.messages, sent))
+		faults.push("a run's messages did not survive being saved");
 	if (after?.revision !== 1)
 		faults.push(`a saved run is at revision ${after?.revision}, not 1`);
 

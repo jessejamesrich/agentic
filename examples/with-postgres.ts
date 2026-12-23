@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS ${table} (
 	output           jsonb,
 	parent           jsonb,
 	internal         jsonb NOT NULL,
+	messages         jsonb NOT NULL DEFAULT '[]',
 	revision         integer NOT NULL,
 	deadline_at      timestamptz,
 	failure          jsonb,
@@ -126,6 +127,7 @@ type RowType = {
 	output: RunType["output"];
 	parent: RunType["parent"];
 	internal: RunType["internal"];
+	messages: RunType["messages"];
 	revision: number;
 	deadline_at: Date | null;
 	failure: RunType["failure"];
@@ -145,6 +147,7 @@ const runOf = (row: RowType): RunType => ({
 	output: row.output,
 	parent: row.parent,
 	internal: row.internal,
+	messages: row.messages,
 	revision: row.revision,
 	deadlineAt: row.deadline_at ? row.deadline_at.toISOString() : null,
 	failure: row.failure,
@@ -170,9 +173,9 @@ const createPostgresLedger = (
 			`INSERT INTO ${table}
 				(id, workflow_name, workflow_version, status, current_step, input,
 				 records, hold, internal, revision, deadline_at, failure, created_at,
-				 updated_at, output, parent)
+				 updated_at, output, parent, messages)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-				$15, $16)`,
+				$15, $16, $17)`,
 			[
 				run.id,
 				run.workflowName,
@@ -190,6 +193,7 @@ const createPostgresLedger = (
 				run.updatedAt,
 				JSON.stringify(run.output),
 				run.parent ? JSON.stringify(run.parent) : null,
+				JSON.stringify(run.messages),
 			],
 		);
 	},
@@ -199,7 +203,7 @@ const createPostgresLedger = (
 			`UPDATE ${table} SET
 				status = $2, current_step = $3, records = $4, hold = $5,
 				internal = $6, deadline_at = $7, failure = $8, updated_at = $9,
-				output = $11, revision = revision + 1
+				output = $11, messages = $12, revision = revision + 1
 			 WHERE id = $1 AND revision = $10`,
 			[
 				run.id,
@@ -213,6 +217,7 @@ const createPostgresLedger = (
 				run.updatedAt,
 				expectedRevision,
 				JSON.stringify(run.output),
+				JSON.stringify(run.messages),
 			],
 		);
 		return saved.rowCount === 1;

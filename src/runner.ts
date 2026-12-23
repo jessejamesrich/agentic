@@ -29,6 +29,7 @@ import {
 	branchResults,
 	failuresSeen,
 	latestOutputs,
+	messagesRead,
 	missingKeys,
 	toPlainJson,
 	visibleRecords,
@@ -55,6 +56,13 @@ import {
 } from "./pending.js";
 import { retryDelayMs, retrySpanMs } from "./retry.js";
 import {
+	answerFault,
+	isBoundary,
+	signalled,
+	steerContextOf,
+	steered,
+} from "./steering.js";
+import {
 	afterBranchEnd,
 	afterBranchFailure,
 	afterBranchFailureToError,
@@ -75,6 +83,7 @@ import {
 import {
 	ChildRunFailedError,
 	finishedStatuses,
+	MessageRefusedError,
 	NoRetryError,
 	RunExistsError,
 	StepRefusedError,
@@ -92,6 +101,7 @@ import type {
 	RunnerOptionsType,
 	RunnerType,
 	RunType,
+	SteerAnswerType,
 	StepContextType,
 	StepFailureType,
 	StepType,
@@ -161,6 +171,7 @@ const contextFor = (
 			onUndeclaredRead,
 		),
 		failures: failuresSeen(step, path, run),
+		messages: messagesRead(run),
 		branch: fan
 			? branchOf(graph, step, fan, path, run, onUndeclaredRead)
 			: null,
@@ -249,6 +260,7 @@ const newRun = (
 	failure: null,
 	output: null,
 	parent: params.parent,
+	messages: [],
 });
 
 /** What a step asked a child run for, as it is kept in the parent run. */
@@ -267,6 +279,9 @@ const askedOf = (
 	};
 };
 
+/** How many times one delivery follows a steer before it runs the step and leaves newer messages to the next boundary. */
+const maxSteersPerDelivery = 8;
+
 export const createRunner = (
 	workflows: WorkflowType | readonly WorkflowType[],
 	options: RunnerOptionsType,
@@ -275,6 +290,13 @@ export const createRunner = (
 		? (workflows as readonly WorkflowType[])
 		: [workflows as WorkflowType];
 	const graphs = graphsOf(held);
+	const unsteered = held.filter(
+		(workflow) => workflow.steerable === true && options.steer === undefined,
+	);
+	if (unsteered.length > 0)
+		throw new WorkflowDefinitionError(
+			`these workflows are steerable and the runner was given no steer: ${unsteered.map((workflow) => workflow.name).join(", ")}`,
+		);
 	const now = (): string => (options.now?.() ?? new Date()).toISOString();
 	const emit = (event: RunEventType): void => options.onEvent?.(event);
 	const commit = createCommit(options, emit);
@@ -383,6 +405,403 @@ export const createRunner = (
 		}
 	};
 
+	/** Runs one dispatched step. A steer that answers is followed and the step is looked at again, at most `steersLeft` more times. */
+	const executeStep = async (
+		dispatch: DispatchType,
+		steersLeft: number,
+	): Promise<void> => {
+		const { runId, stepKey, pass } = dispatch;
+		const run = await options.loadRun(runId);
+		if (!run) return;
+		const at = now();
+		const recordKey = recordKeyOf(stepKey, pass);
+		const attempt = countOf(run.internal[triesKey(recordKey)]);
+		const say = (
+			type: RunEventType["type"],
+			detail?: RunEventType["detail"],
+		): void =>
+			emit({
+				runId,
+				stepKey,
+				attempt,
+				at,
+				type,
+				...(detail ? { detail } : {}),
+			});
+		const fail = (reason: string, recoverable: boolean): Promise<boolean> =>
+			commit(runId, (current) =>
+				failed(current, { stepKey, reason, recoverable }, at),
+			);
+
+		const graph = graphs.get(run.workflowName);
+		if (!graph || run.workflowVersion !== graph.workflow.version) {
+			await fail(
+				graph
+					? `run belongs to ${run.workflowName}@${run.workflowVersion}, this runner holds ${graph.workflow.name}@${graph.workflow.version}`
+					: `run belongs to ${run.workflowName}@${run.workflowVersion}, which this runner does not hold`,
+				true,
+			);
+			return;
+		}
+
+		// A recorded step is a replay even when the run has since finished.
+		if (run.records[recordKey]) {
+			say("stepReplayed");
+			await enqueueAgain(
+				followingRecorded(graph, run, dispatch),
+				attempt,
+				at,
+			);
+			return;
+		}
+		if (finishedStatuses.includes(run.status)) {
+			await enqueueAgain(parentWake(run), attempt, at);
+			return;
+		}
+		// A pass a later one replaced has its work in the newer record, so this delivery has none left.
+		if (isReplacedPass(graph, run, stepKey, pass)) {
+			say("stepReplayed");
+			return;
+		}
+		// A held run has nothing in flight, so this is the step that held, redelivered.
+		if (run.status === "held") {
+			say("stepReplayed");
+			return;
+		}
+		if (run.deadlineAt && Date.parse(run.deadlineAt) < Date.parse(at)) {
+			await fail("the deadline passed", true);
+			return;
+		}
+
+		const step = graph.stepNamed(stepNameOf(stepKey));
+		const path = pathOf(stepKey);
+		if (!step || path.length !== graph.depthOf(step.name)) {
+			await fail(
+				`${graph.workflow.name}@${graph.workflow.version} cannot place the step ${stepKey}`,
+				false,
+			);
+			return;
+		}
+		/**
+		 * Every write this delivery makes. A write for a pass a later one has
+		 * replaced would put the old pass back over the new, so it is refused
+		 * as a write for a recorded step is. Two deliveries of one step can
+		 * run at once, and the second may finish after the loop moved on.
+		 */
+		const stepCommit = (
+			buildWrite: (current: RunType) => WriteType | null,
+			loaded?: RunType,
+		): Promise<boolean> =>
+			commit(
+				runId,
+				(current) =>
+					isReplacedPass(graph, current, stepKey, pass)
+						? null
+						: buildWrite(current),
+				loaded,
+			);
+		// A step in a branch that a failure has already ended does no work.
+		if (inEndedBranch(graph, run, stepKey)) return;
+		const fan = path.length > 0 ? graph.fanOf(step.name) : undefined;
+		const catcher = graph.catchingFanOf(step.name);
+		const branchErrorStep = catcher
+			? undefined
+			: graph.branchErrorStepOf(step.name);
+		const maxAttempts = step.maxAttempts ?? defaultMaxAttempts;
+		const asks: HandlerAsksType = {
+			holdReason: null,
+			holdSubject: undefined,
+			chosen: null,
+			undeclaredRead: null,
+			failReason: null,
+		};
+		const replacesOn = graph.loopsKeepingLatest(step.name);
+		const finish = (output: JsonValueType): FinishedStepType => ({
+			step,
+			stepKey,
+			pass,
+			attempt,
+			output,
+			chosen: asks.chosen,
+			at,
+			...(replacesOn.length > 0 ? { replacesOn } : {}),
+		});
+
+		/** Settles a step that is out of attempts: its onError step, a collected failure, or a failed run. */
+		const settleFailure = async (
+			reason: string,
+			error?: unknown,
+		): Promise<void> => {
+			const failure = failureOutput(reason, error);
+			const onError = graph.errorStepOf(step.name);
+			if (onError !== undefined) {
+				await stepCommit(
+					(current) =>
+						afterStepError(graph, current, finish(failure), onError),
+					run,
+				);
+				return;
+			}
+			if (catcher) {
+				await stepCommit(
+					(current) =>
+						afterBranchFailure(
+							graph,
+							current,
+							catcher,
+							finish(failure),
+							failure,
+						),
+					run,
+				);
+				return;
+			}
+			if (branchErrorStep !== undefined) {
+				await stepCommit(
+					(current) =>
+						afterBranchFailureToError(
+							graph,
+							current,
+							finish(failure),
+							failure,
+							branchErrorStep,
+						),
+					run,
+				);
+				return;
+			}
+			await fail(reason, false);
+		};
+
+		/** Records a step that did its work and moves the run on. */
+		const settleSuccess = async (output: JsonValueType): Promise<void> => {
+			say(
+				"stepFinished",
+				asks.chosen === null ? undefined : { chose: asks.chosen },
+			);
+			const finished = finish(output);
+			const { holdReason, holdSubject } = asks;
+			const { flow } = step;
+			// A step fails its run by its flow or by asking to; what it asked with wins.
+			const failReason =
+				asks.failReason ?? (flow.kind === "fail" ? flow.reason : null);
+			await stepCommit((current) => {
+				if (failReason !== null) {
+					const failure: StepFailureType = {
+						failed: true,
+						reason: failReason,
+						output,
+					};
+					if (catcher)
+						return afterBranchFailure(
+							graph,
+							current,
+							catcher,
+							finished,
+							failure,
+						);
+					if (branchErrorStep !== undefined)
+						return afterBranchFailureToError(
+							graph,
+							current,
+							finished,
+							failure,
+							branchErrorStep,
+						);
+					return afterStepThatFails(current, finished, failReason);
+				}
+				if (fan && flow.kind === "end")
+					return afterBranchEnd(graph, current, fan, finished);
+				if (fan) return afterBranchStep(graph, current, finished);
+				if (holdReason !== null)
+					return afterStepThatHolds(
+						current,
+						finished,
+						holdReason,
+						holdSubject,
+					);
+				return afterStep(graph, current, finished);
+			}, run);
+		};
+
+		// A step whose child run was already asked for waits on that run and does no work of its own.
+		const childGraph =
+			step.workflow === undefined ? undefined : graphs.get(step.workflow);
+		const asked = askedOf(run.internal[childKey(recordKey)]);
+		const failedBefore = countOf(run.internal[failedChildrenKey(recordKey)]);
+		const unread = run.messages.filter((message) => message.readAt === null);
+		if (
+			graph.workflow.steerable === true &&
+			options.steer !== undefined &&
+			asked === null &&
+			steersLeft > 0 &&
+			unread.length > 0 &&
+			isBoundary(graph, step)
+		) {
+			let answer: SteerAnswerType;
+			try {
+				answer = await options.steer(
+					steerContextOf(graph, run, { step, stepKey, pass, attempt }),
+				);
+			} catch (error) {
+				const reason = `the steer failed before ${stepKey}: ${error instanceof Error ? error.message : String(error)}`;
+				say("stepFailed", { reason });
+				if (!(error instanceof NoRetryError) && attempt + 1 < maxAttempts) {
+					await stepCommit(
+						(current) => afterFailedAttempt(current, recordKey, at),
+						run,
+					);
+					throw error;
+				}
+				await settleFailure(reason, error);
+				return;
+			}
+			const fault = answerFault(graph, step, stepKey, answer);
+			if (fault !== null) {
+				await fail(fault, false);
+				return;
+			}
+			const indices = unread.map((message) => message.index);
+			const saved = await stepCommit(
+				(current) =>
+					steered(
+						graph,
+						current,
+						{ step, stepKey, pass, attempt, indices },
+						answer,
+						at,
+					),
+				run,
+			);
+			// A step that still has its work to do is looked at again, as is one whose answer another delivery's write beat.
+			if (answer.action === "continue" || !saved)
+				await executeStep(dispatch, steersLeft - 1);
+			return;
+		}
+
+		if (childGraph && asked) {
+			const childId = childRunIdOf(runId, recordKey, failedBefore);
+			const child = await options.loadRun(childId);
+			if (!child) {
+				await begin(
+					childGraph,
+					{
+						runId: childId,
+						input: asked.input,
+						deadlineAt: run.deadlineAt,
+						parent: { runId, stepKey, pass },
+					},
+					at,
+				);
+				return;
+			}
+			if (child.status === "succeeded") {
+				asks.chosen = asked.chosen;
+				await settleSuccess(child.output);
+				return;
+			}
+			if (
+				child.status === "cancelled" ||
+				(child.status === "failed" && !child.failure?.recoverable)
+			) {
+				const reason = `run ${childId} ${child.status}: ${child.failure?.reason ?? "no reason given"}`;
+				say("stepFailed", { reason });
+				// A failed child is a failed attempt; a cancelled one was stopped on purpose and is not tried again.
+				if (child.status === "failed" && attempt + 1 < maxAttempts) {
+					const counted = await stepCommit(
+						(current) =>
+							afterChildFailed(current, recordKey, failedBefore, at),
+						run,
+					);
+					if (counted) throw new ChildRunFailedError(reason);
+					return;
+				}
+				await settleFailure(reason);
+				return;
+			}
+			await enqueueAgain(pendingDispatches(childGraph, child), attempt, at);
+			return;
+		}
+
+		say("stepStarted");
+		let output: JsonValueType;
+		try {
+			output = toPlainJson(
+				await options.runStep(
+					contextFor(graph, run, step, dispatch, attempt, asks),
+				),
+			);
+			const missing = childGraph ? [] : missingKeys(step, output);
+			if (asks.undeclaredRead === null && missing.length > 0)
+				throw new StepRefusedError(
+					`${stepKey} produced no ${missing.join(", ")}`,
+				);
+		} catch (error) {
+			if (asks.undeclaredRead !== null) {
+				await fail(
+					`${stepKey} read ${asks.undeclaredRead}, which it does not declare`,
+					false,
+				);
+				return;
+			}
+			const reason = error instanceof Error ? error.message : String(error);
+			say("stepFailed", { reason });
+
+			// Below the limit: count the failure and rethrow so the queue redelivers.
+			const outOfAttempts =
+				error instanceof NoRetryError || attempt + 1 >= maxAttempts;
+			if (!outOfAttempts) {
+				await stepCommit(
+					(current) => afterFailedAttempt(current, recordKey, at),
+					run,
+				);
+				throw error;
+			}
+			await settleFailure(reason, error);
+			return;
+		}
+
+		const fault = handlerFault(step, stepKey, fan !== undefined, asks);
+		if (fault !== null) {
+			await fail(fault, false);
+			return;
+		}
+
+		if (!childGraph) {
+			await settleSuccess(output);
+			return;
+		}
+
+		// The handler's output is the child run's input. The run is noted before it is started, so a redelivery finds it.
+		const input: JsonObjectType =
+			output !== null && typeof output === "object" && !Array.isArray(output)
+				? output
+				: { value: output };
+		const noted = await stepCommit(
+			(current) =>
+				afterChildAsked(
+					current,
+					recordKey,
+					{ input, chosen: asks.chosen },
+					at,
+				),
+			run,
+		);
+		if (!noted) return;
+		const childId = childRunIdOf(runId, recordKey, failedBefore);
+		if (await options.loadRun(childId)) return;
+		await begin(
+			childGraph,
+			{
+				runId: childId,
+				input,
+				deadlineAt: run.deadlineAt,
+				parent: { runId, stepKey, pass },
+			},
+			at,
+		);
+	};
+
 	return {
 		start: async ({ runId, input, deadlineAt, workflow }) => {
 			const graph = graphNamed(workflow);
@@ -404,359 +823,23 @@ export const createRunner = (
 			);
 		},
 
-		execute: async (dispatch) => {
-			const { runId, stepKey, pass } = dispatch;
+		execute: (dispatch) => executeStep(dispatch, maxSteersPerDelivery),
+
+		signal: async (runId, { id, body }) => {
 			const run = await options.loadRun(runId);
-			if (!run) return;
+			const graph = run ? graphs.get(run.workflowName) : undefined;
+			if (!run || !graph) return false;
+			if (graph.workflow.steerable !== true)
+				throw new MessageRefusedError(
+					`${run.workflowName} is not steerable, so run ${runId} takes no messages`,
+				);
 			const at = now();
-			const recordKey = recordKeyOf(stepKey, pass);
-			const attempt = countOf(run.internal[triesKey(recordKey)]);
-			const say = (
-				type: RunEventType["type"],
-				detail?: RunEventType["detail"],
-			): void =>
-				emit({
-					runId,
-					stepKey,
-					attempt,
-					at,
-					type,
-					...(detail ? { detail } : {}),
-				});
-			const fail = (
-				reason: string,
-				recoverable: boolean,
-			): Promise<boolean> =>
-				commit(runId, (current) =>
-					failed(current, { stepKey, reason, recoverable }, at),
-				);
-
-			const graph = graphs.get(run.workflowName);
-			if (!graph || run.workflowVersion !== graph.workflow.version) {
-				await fail(
-					graph
-						? `run belongs to ${run.workflowName}@${run.workflowVersion}, this runner holds ${graph.workflow.name}@${graph.workflow.version}`
-						: `run belongs to ${run.workflowName}@${run.workflowVersion}, which this runner does not hold`,
-					true,
-				);
-				return;
-			}
-
-			// A recorded step is a replay even when the run has since finished.
-			if (run.records[recordKey]) {
-				say("stepReplayed");
-				await enqueueAgain(
-					followingRecorded(graph, run, dispatch),
-					attempt,
-					at,
-				);
-				return;
-			}
-			if (finishedStatuses.includes(run.status)) {
-				await enqueueAgain(parentWake(run), attempt, at);
-				return;
-			}
-			// A pass a later one replaced has its work in the newer record, so this delivery has none left.
-			if (isReplacedPass(graph, run, stepKey, pass)) {
-				say("stepReplayed");
-				return;
-			}
-			// A held run has nothing in flight, so this is the step that held, redelivered.
-			if (run.status === "held") {
-				say("stepReplayed");
-				return;
-			}
-			if (run.deadlineAt && Date.parse(run.deadlineAt) < Date.parse(at)) {
-				await fail("the deadline passed", true);
-				return;
-			}
-
-			const step = graph.stepNamed(stepNameOf(stepKey));
-			const path = pathOf(stepKey);
-			if (!step || path.length !== graph.depthOf(step.name)) {
-				await fail(
-					`${graph.workflow.name}@${graph.workflow.version} cannot place the step ${stepKey}`,
-					false,
-				);
-				return;
-			}
-			/**
-			 * Every write this delivery makes. A write for a pass a later one has
-			 * replaced would put the old pass back over the new, so it is refused
-			 * as a write for a recorded step is. Two deliveries of one step can
-			 * run at once, and the second may finish after the loop moved on.
-			 */
-			const stepCommit = (
-				buildWrite: (current: RunType) => WriteType | null,
-				loaded?: RunType,
-			): Promise<boolean> =>
-				commit(
-					runId,
-					(current) =>
-						isReplacedPass(graph, current, stepKey, pass)
-							? null
-							: buildWrite(current),
-					loaded,
-				);
-			// A step in a branch that a failure has already ended does no work.
-			if (inEndedBranch(graph, run, stepKey)) return;
-			const fan = path.length > 0 ? graph.fanOf(step.name) : undefined;
-			const catcher = graph.catchingFanOf(step.name);
-			const branchErrorStep = catcher
-				? undefined
-				: graph.branchErrorStepOf(step.name);
-			const maxAttempts = step.maxAttempts ?? defaultMaxAttempts;
-			const asks: HandlerAsksType = {
-				holdReason: null,
-				holdSubject: undefined,
-				chosen: null,
-				undeclaredRead: null,
-				failReason: null,
-			};
-			const replacesOn = graph.loopsKeepingLatest(step.name);
-			const finish = (output: JsonValueType): FinishedStepType => ({
-				step,
-				stepKey,
-				pass,
-				attempt,
-				output,
-				chosen: asks.chosen,
-				at,
-				...(replacesOn.length > 0 ? { replacesOn } : {}),
-			});
-
-			/** Settles a step that is out of attempts: its onError step, a collected failure, or a failed run. */
-			const settleFailure = async (
-				reason: string,
-				error?: unknown,
-			): Promise<void> => {
-				const failure = failureOutput(reason, error);
-				const onError = graph.errorStepOf(step.name);
-				if (onError !== undefined) {
-					await stepCommit(
-						(current) =>
-							afterStepError(graph, current, finish(failure), onError),
-						run,
-					);
-					return;
-				}
-				if (catcher) {
-					await stepCommit(
-						(current) =>
-							afterBranchFailure(
-								graph,
-								current,
-								catcher,
-								finish(failure),
-								failure,
-							),
-						run,
-					);
-					return;
-				}
-				if (branchErrorStep !== undefined) {
-					await stepCommit(
-						(current) =>
-							afterBranchFailureToError(
-								graph,
-								current,
-								finish(failure),
-								failure,
-								branchErrorStep,
-							),
-						run,
-					);
-					return;
-				}
-				await fail(reason, false);
-			};
-
-			/** Records a step that did its work and moves the run on. */
-			const settleSuccess = async (output: JsonValueType): Promise<void> => {
-				say(
-					"stepFinished",
-					asks.chosen === null ? undefined : { chose: asks.chosen },
-				);
-				const finished = finish(output);
-				const { holdReason, holdSubject } = asks;
-				const { flow } = step;
-				// A step fails its run by its flow or by asking to; what it asked with wins.
-				const failReason =
-					asks.failReason ?? (flow.kind === "fail" ? flow.reason : null);
-				await stepCommit((current) => {
-					if (failReason !== null) {
-						const failure: StepFailureType = {
-							failed: true,
-							reason: failReason,
-							output,
-						};
-						if (catcher)
-							return afterBranchFailure(
-								graph,
-								current,
-								catcher,
-								finished,
-								failure,
-							);
-						if (branchErrorStep !== undefined)
-							return afterBranchFailureToError(
-								graph,
-								current,
-								finished,
-								failure,
-								branchErrorStep,
-							);
-						return afterStepThatFails(current, finished, failReason);
-					}
-					if (fan && flow.kind === "end")
-						return afterBranchEnd(graph, current, fan, finished);
-					if (fan) return afterBranchStep(graph, current, finished);
-					if (holdReason !== null)
-						return afterStepThatHolds(
-							current,
-							finished,
-							holdReason,
-							holdSubject,
-						);
-					return afterStep(graph, current, finished);
-				}, run);
-			};
-
-			// A step whose child run was already asked for waits on that run and does no work of its own.
-			const childGraph =
-				step.workflow === undefined ? undefined : graphs.get(step.workflow);
-			const asked = askedOf(run.internal[childKey(recordKey)]);
-			const failedBefore = countOf(
-				run.internal[failedChildrenKey(recordKey)],
+			const kept = await commit(runId, (current) =>
+				signalled(current, id, toPlainJson(body), at),
 			);
-			if (childGraph && asked) {
-				const childId = childRunIdOf(runId, recordKey, failedBefore);
-				const child = await options.loadRun(childId);
-				if (!child) {
-					await begin(
-						childGraph,
-						{
-							runId: childId,
-							input: asked.input,
-							deadlineAt: run.deadlineAt,
-							parent: { runId, stepKey, pass },
-						},
-						at,
-					);
-					return;
-				}
-				if (child.status === "succeeded") {
-					asks.chosen = asked.chosen;
-					await settleSuccess(child.output);
-					return;
-				}
-				if (
-					child.status === "cancelled" ||
-					(child.status === "failed" && !child.failure?.recoverable)
-				) {
-					const reason = `run ${childId} ${child.status}: ${child.failure?.reason ?? "no reason given"}`;
-					say("stepFailed", { reason });
-					// A failed child is a failed attempt; a cancelled one was stopped on purpose and is not tried again.
-					if (child.status === "failed" && attempt + 1 < maxAttempts) {
-						const counted = await stepCommit(
-							(current) =>
-								afterChildFailed(current, recordKey, failedBefore, at),
-							run,
-						);
-						if (counted) throw new ChildRunFailedError(reason);
-						return;
-					}
-					await settleFailure(reason);
-					return;
-				}
-				await enqueueAgain(
-					pendingDispatches(childGraph, child),
-					attempt,
-					at,
-				);
-				return;
-			}
-
-			say("stepStarted");
-			let output: JsonValueType;
-			try {
-				output = toPlainJson(
-					await options.runStep(
-						contextFor(graph, run, step, dispatch, attempt, asks),
-					),
-				);
-				const missing = childGraph ? [] : missingKeys(step, output);
-				if (asks.undeclaredRead === null && missing.length > 0)
-					throw new StepRefusedError(
-						`${stepKey} produced no ${missing.join(", ")}`,
-					);
-			} catch (error) {
-				if (asks.undeclaredRead !== null) {
-					await fail(
-						`${stepKey} read ${asks.undeclaredRead}, which it does not declare`,
-						false,
-					);
-					return;
-				}
-				const reason =
-					error instanceof Error ? error.message : String(error);
-				say("stepFailed", { reason });
-
-				// Below the limit: count the failure and rethrow so the queue redelivers.
-				const outOfAttempts =
-					error instanceof NoRetryError || attempt + 1 >= maxAttempts;
-				if (!outOfAttempts) {
-					await stepCommit(
-						(current) => afterFailedAttempt(current, recordKey, at),
-						run,
-					);
-					throw error;
-				}
-				await settleFailure(reason, error);
-				return;
-			}
-
-			const fault = handlerFault(step, stepKey, fan !== undefined, asks);
-			if (fault !== null) {
-				await fail(fault, false);
-				return;
-			}
-
-			if (!childGraph) {
-				await settleSuccess(output);
-				return;
-			}
-
-			// The handler's output is the child run's input. The run is noted before it is started, so a redelivery finds it.
-			const input: JsonObjectType =
-				output !== null &&
-				typeof output === "object" &&
-				!Array.isArray(output)
-					? output
-					: { value: output };
-			const noted = await stepCommit(
-				(current) =>
-					afterChildAsked(
-						current,
-						recordKey,
-						{ input, chosen: asks.chosen },
-						at,
-					),
-				run,
-			);
-			if (!noted) return;
-			const childId = childRunIdOf(runId, recordKey, failedBefore);
-			if (await options.loadRun(childId)) return;
-			await begin(
-				childGraph,
-				{
-					runId: childId,
-					input,
-					deadlineAt: run.deadlineAt,
-					parent: { runId, stepKey, pass },
-				},
-				at,
-			);
+			if (kept) return true;
+			const after = await options.loadRun(runId);
+			return after?.messages.some((message) => message.id === id) ?? false;
 		},
 
 		release: async (runId, decision) => {

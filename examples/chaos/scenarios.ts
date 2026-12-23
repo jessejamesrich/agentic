@@ -24,6 +24,7 @@ import {
 	ordered,
 	rounds,
 	roundsLatest,
+	steered,
 	strict,
 	strictInsideCollect,
 	wide,
@@ -66,10 +67,12 @@ export type ScenarioType = {
 	stalls?: number;
 	/** The odds a delivery waits in its handler while a second delivery of its job finishes. Defaults to 0.05. */
 	overlaps?: number;
+	/** How many messages are sent to a steerable run, each at a delivery the seed picks. */
+	signals?: number;
 	/** Never calls `release` twice at once for one hold. */
 	oneReleaseAtATime?: boolean;
-	/** `all` compares everything. `status` compares the status, the records and child runs of steps outside every fan, and those in a branch that both runs hold. `subset` allows the chaotic run to hold fewer records, as a cancelled run does. */
-	compare?: "all" | "status" | "subset";
+	/** `all` compares everything. `status` compares the status, the records and child runs of steps outside every fan, and those in a branch that both runs hold. `subset` allows the chaotic run to hold fewer records, as a cancelled run does. `steered` compares nothing, since where a message lands depends on timing, and holds the run to what `steer.ts` says is owed for its messages instead. */
+	compare?: "all" | "status" | "subset" | "steered";
 };
 
 /** A step of the scenario's workflow or of one its steps start runs of. */
@@ -333,6 +336,29 @@ export const scenarios: ScenarioType[] = [
 		name: "heavy-ordered",
 		workflow: ordered,
 		fail: { scene: 15, chapter: 13 },
+		...heavy,
+		batch: 8,
+	},
+	{
+		name: "steered",
+		workflow: steered,
+		fail: { scene: 15 },
+		signals: 4,
+		compare: "steered",
+	},
+	{
+		name: "steered-often",
+		workflow: steered,
+		fail: { scene: 15 },
+		signals: 12,
+		compare: "steered",
+	},
+	{
+		name: "heavy-steered",
+		workflow: steered,
+		fail: { scene: 15 },
+		signals: 6,
+		compare: "steered",
 		...heavy,
 		batch: 8,
 	},

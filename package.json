@@ -1,6 +1,6 @@
 {
 	"name": "@jessejamesrich/agentic",
-	"version": "1.261.1",
+	"version": "1.261.2",
 	"type": "module",
 	"private": true,
 	"description": "Durable execution for multi-step pipelines: a declared graph, a position that survives the process, and steps that run once.",
@@ -30,6 +30,7 @@
 		"example:postgres": "tsx --env-file=.env.local examples/with-postgres.ts",
 		"example:queue": "tsx --env-file=.env.local examples/hello-world.ts",
 		"example:sql": "tsx --env-file=.env.local examples/with-a-sql-ledger.ts",
+		"example:steer": "tsx --env-file=.env.local examples/with-a-steer.ts",
 		"chaos": "tsx examples/chaos/run.ts",
 		"build": "tsc -p tsconfig.build.json",
 		"prepare": "npm run build"

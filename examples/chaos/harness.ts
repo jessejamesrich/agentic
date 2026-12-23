@@ -21,6 +21,7 @@
 
 import { createRunner, finishedStatuses, RunExistsError } from "../../src";
 import { createHandler } from "./handler";
+import { steeringFaults } from "./steer";
 import { deliver, drain, runnerOptions } from "./queue";
 import {
 	CrashError,
@@ -316,6 +317,12 @@ const outcomeOf = (state: StateType): OutcomeType => {
 		stalls: state.stalls,
 		overlaps: state.overlaps,
 		writeGiveUps: state.writeGiveUps,
+		messagesSent: state.sent.length,
+		messagesRead: run?.messages.filter((one) => one.readAt).length ?? 0,
+		steered:
+			run?.messages.filter(
+				(one) => one.answer && one.answer.action !== "continue",
+			).length ?? 0,
 	};
 };
 
@@ -336,6 +343,10 @@ export const runScenario = async (
 	state.crashing = state.chaotic;
 	while (await advance(state, runner));
 	const finished = finishedRun(state);
+	if (finished && state.chaotic && scenario.signals)
+		state.store.faults.push(
+			...steeringFaults(finished, state.sent, scenario.workflow.initialStep),
+		);
 	if (finished && state.chaotic)
 		await redeliverEverything(state, runner, finished);
 	return outcomeOf(state);

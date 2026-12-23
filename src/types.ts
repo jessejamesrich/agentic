@@ -129,6 +129,8 @@ export type RetryType = {
 
 export type WorkflowType = {
 	name: string;
+	/** Takes messages while it runs, which the runner's `steer` reads before each step and between the branches of a fan that runs in order. */
+	steerable?: boolean;
 	/** A run started on one version is refused by a runner holding another. */
 	version: string;
 	initialStep: string;
@@ -181,6 +183,62 @@ export type RunType = {
 	output: JsonValueType | null;
 	/** The step of another run that started this one and waits for it, or null. */
 	parent: { runId: string; stepKey: string; pass: string } | null;
+	/** What was sent to the run with `signal`, oldest first, each saying where it was read. */
+	messages: MessageType[];
+};
+
+/** Something sent to a running run, kept on the run until a steer reads it. */
+export type MessageType = {
+	/** The sender's own id for it, so a message sent again after a crash is kept once. */
+	id: string;
+	/** Its place among the run's messages, counted from 0. */
+	index: number;
+	body: JsonValueType;
+	sentAt: string;
+	/** The step it was read before, and null while nobody has read it. */
+	readAt: { stepKey: string; pass: string } | null;
+	/** What the steer answered when it read this message with the others beside it. */
+	answer: SteerAnswerType | null;
+};
+
+/**
+ * What a steer decides about the step it was asked before.
+ *
+ * `continue` runs it. `skip` records it as skipped and moves on, or ends the
+ * branch it starts. `stop` ends a fan that runs in order, skipping every
+ * branch not yet run and going to its join, and outside every fan it cancels
+ * the run. `goto` moves a run outside every fan to the step named instead,
+ * forwards or back. Every step from there is recorded on a new pass, so what
+ * ran before stays recorded and readable, and each loop counts again.
+ */
+export type SteerAnswerType =
+	| { action: "continue" }
+	| { action: "skip"; reason?: string }
+	| { action: "stop"; reason?: string }
+	| { action: "goto"; step: string };
+
+/** What is recorded as the output of a step or branch a steer skipped. */
+export type StepSkippedType = { skipped: true; reason: string };
+
+/** What a steer is given: the messages nobody has read, and where the run stands. */
+export type SteerContextType = {
+	runId: string;
+	workflow: string;
+	/** The step about to run. */
+	step: string;
+	key: string;
+	pass: string;
+	/** How many times the step has failed before, as a handler is told. */
+	attempt: number;
+	input: JsonObjectType;
+	/** The messages not yet read, oldest first. */
+	messages: MessageType[];
+	/** The messages read before earlier steps, with what was answered. */
+	earlier: MessageType[];
+	/** Every finished step's output so far, by record key. */
+	outputs: Record<string, JsonValueType>;
+	/** For a branch of a fan that runs in order, which one is about to start. Otherwise null. */
+	branch: { index: number; item: JsonValueType; of: number } | null;
 };
 
 /** The thing a person decides to release a held run, as the host names it: a plan and its id, say. */
@@ -218,10 +276,12 @@ export type RunEventType = {
 		| "stepFailed"
 		| "runHeld"
 		| "runReleased"
+		| "runSignalled"
+		| "runSteered"
 		| "runFinished"
 		| "runFailed"
 		| "runCancelled";
-	/** `reason` on a failure or a hold, `chose` on a choice, `decision` on a release. */
+	/** `reason` on a failure or a hold, `chose` on a choice, `decision` on a release, `answer` on a steer. */
 	detail?: JsonObjectType;
 };
 
@@ -249,6 +309,8 @@ export type BranchResultType = {
 	/** What that step recorded: its output, or a `StepFailureType`. */
 	output: JsonValueType;
 	failed: boolean;
+	/** Whether a steer skipped the branch, which then did no work. */
+	skipped: boolean;
 };
 
 /** A step's place in the fan it runs under. */
@@ -294,6 +356,8 @@ export type StepContextType = {
 	latest: Record<string, JsonValueType>;
 	/** What `release` was given for each step declared in `reads` that held, by record key. */
 	decisions: Record<string, JsonValueType>;
+	/** The body of every message the run has read so far, oldest first. */
+	messages: JsonValueType[];
 	/** The steps declared in `reads` that failed without failing the run, which is what an `onError` step reads. */
 	failures: FailureSeenType[];
 	/** The step's branch, and null for a step outside every fan. */
@@ -326,6 +390,8 @@ export type RunnerOptionsType = {
 	enqueue: (dispatch: DispatchType) => Promise<void>;
 	/** Does one step's work and returns its output. Every step of the workflow comes through here. */
 	runStep: (context: StepContextType) => Promise<JsonValueType>;
+	/** Decides what unread messages do to a run of a workflow that is `steerable`. Needed when the runner holds one. */
+	steer?: (context: SteerContextType) => Promise<SteerAnswerType>;
 	onEvent?: (event: RunEventType) => void;
 	now?: () => Date;
 	/** How many times a step may throw before the run fails. Defaults to 3. Give the queue more deliveries than this. */
@@ -348,6 +414,11 @@ export type RunnerType = {
 	}) => Promise<RunType>;
 	/** Runs one dispatched step. A worker calls this for each job and lets what it throws reach the queue. */
 	execute: (dispatch: DispatchType) => Promise<void>;
+	/** Sends a message to a run of a `steerable` workflow, read before its next step. Answers whether the run holds it, which a message sent again under its id still does. Answers false for a run that has finished first or does not exist. */
+	signal: (
+		runId: string,
+		message: { id: string; body: JsonValueType },
+	) => Promise<boolean>;
 	/** Moves a held run on, with the decision it waited for. Answers whether this call did it. */
 	release: (runId: string, decision?: JsonValueType) => Promise<boolean>;
 	/** Puts a recoverable failed run back to work. A deadline that has passed is dropped unless a new one is given. */
@@ -400,6 +471,11 @@ export class ChildRunFailedError extends Error {
 /** Thrown when a write would not settle. Let it reach the queue, which redelivers. */
 export class RunWriteConflictError extends Error {
 	override name = "RunWriteConflictError";
+}
+
+/** Thrown by `signal` for a run whose workflow is not `steerable`. */
+export class MessageRefusedError extends Error {
+	override name = "MessageRefusedError";
 }
 
 /** Thrown by `start` for a run id that is already used. */

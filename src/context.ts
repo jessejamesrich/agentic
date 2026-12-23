@@ -252,8 +252,17 @@ const endingOf = (
 		stepKey: withoutPass(key),
 		output: record.output,
 		failed: isStepFailure(record.output),
+		skipped: isStepSkipped(record.output),
 	};
 };
+
+/** Whether a recorded output is a `StepSkippedType`. */
+export const isStepSkipped = (output: JsonValueType): boolean =>
+	output !== null &&
+	typeof output === "object" &&
+	!Array.isArray(output) &&
+	output["skipped"] === true &&
+	typeof output["reason"] === "string";
 
 /** Whether a recorded output is a `StepFailureType`. */
 export const isStepFailure = (output: JsonValueType): boolean =>
@@ -307,6 +316,7 @@ export const branchResults = (
 				stepKey: withoutPass(key),
 				output: record.output,
 				failed: isStepFailure(record.output),
+				skipped: isStepSkipped(record.output),
 			};
 		})
 		.sort((left, right) => left.index - right.index);
@@ -336,3 +346,9 @@ export const missingKeys = (
 		(key) => fields[key] === undefined || fields[key] === null,
 	);
 };
+
+/** The body of every message a run has read, oldest first. */
+export const messagesRead = (run: RunType): JsonValueType[] =>
+	run.messages
+		.filter((message) => message.readAt !== null)
+		.map((message) => message.body);

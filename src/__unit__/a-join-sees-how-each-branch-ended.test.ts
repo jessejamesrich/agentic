@@ -54,6 +54,7 @@ describe("a fan's join", () => {
 				stepKey: "send#0",
 				output: { sent: "a" },
 				failed: false,
+				skipped: false,
 			},
 			{
 				index: 1,
@@ -62,6 +63,7 @@ describe("a fan's join", () => {
 				stepKey: "skip#1",
 				output: { sent: "b" },
 				failed: false,
+				skipped: false,
 			},
 			{
 				index: 2,
@@ -74,6 +76,7 @@ describe("a fan's join", () => {
 					error: "Error",
 				},
 				failed: true,
+				skipped: false,
 			},
 		]);
 	});

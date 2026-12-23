@@ -3,7 +3,9 @@
 /**
  * `checkLedger` against a ledger that is right and ledgers that are each wrong
  * in one way. Passing the correct one proves little, so each broken ledger is
- * one the check has to fail, with the sentence that names the fault.
+ * one the check has to fail, with the sentence that names the fault. A ledger
+ * on Postgres jsonb gives an object's keys back in its own order, which is not
+ * a fault.
  */
 
 import { describe, expect, it } from "vitest";
@@ -17,17 +19,31 @@ type LedgerFunctionsType = Pick<
 	"loadRun" | "saveRun" | "createRun"
 >;
 
+/** A value with every object's keys sorted, as Postgres gives back jsonb. */
+const sortedKeys = (value: unknown): unknown => {
+	if (Array.isArray(value)) return value.map(sortedKeys);
+	if (value === null || typeof value !== "object") return value;
+	return Object.fromEntries(
+		Object.entries(value)
+			.sort(([left], [right]) => left.localeCompare(right))
+			.map(([key, inner]) => [key, sortedKeys(inner)]),
+	);
+};
+
 /** A correct ledger, with switches that each break one promise. */
 const ledgerWith = (broken: {
 	saveIgnoresRevision?: boolean;
 	createOverwrites?: boolean;
 	handsOutItsOwnCopy?: boolean;
+	savesWithoutMessages?: boolean;
+	sortsKeys?: boolean;
 }): LedgerFunctionsType => {
 	const runs = new Map<string, RunType>();
 	return {
 		loadRun: async (runId) => {
 			const run = runs.get(runId);
 			if (!run) return null;
+			if (broken.sortsKeys) return sortedKeys(run) as RunType;
 			return broken.handsOutItsOwnCopy ? run : structuredClone(run);
 		},
 		createRun: async (run) => {
@@ -40,9 +56,12 @@ const ledgerWith = (broken: {
 			if (!held) return false;
 			if (held.revision !== expectedRevision && !broken.saveIgnoresRevision)
 				return false;
+			const messages = broken.savesWithoutMessages
+				? held.messages
+				: run.messages;
 			runs.set(
 				run.id,
-				structuredClone({ ...run, revision: held.revision + 1 }),
+				structuredClone({ ...run, messages, revision: held.revision + 1 }),
 			);
 			return true;
 		},
@@ -78,5 +97,18 @@ describe("checkLedger", () => {
 		expect(faults.join("\n")).toContain(
 			"changing a loaded run changed the stored one",
 		);
+	});
+
+	it("catches a save that loses the run's messages", async () => {
+		const faults = await checkLedger(
+			ledgerWith({ savesWithoutMessages: true }),
+		);
+		expect(faults.join("\n")).toContain(
+			"a run's messages did not survive being saved",
+		);
+	});
+
+	it("finds nothing wrong with a ledger that gives keys back in its own order", async () => {
+		expect(await checkLedger(ledgerWith({ sortsKeys: true }))).toEqual([]);
 	});
 });

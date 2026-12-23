@@ -53,6 +53,7 @@ const ddl = `CREATE TABLE runs (
    records          jsonb NOT NULL,
    hold             jsonb,
    internal         jsonb NOT NULL,
+   messages         jsonb NOT NULL,
    revision         integer NOT NULL,
    deadline_at      timestamptz,
    failure          jsonb,
@@ -93,9 +94,9 @@ const createSqlLedger = (log: StatementType[]) => {
 				sql: [
 					"INSERT INTO runs",
 					"  (id, workflow_name, workflow_version, status, current_step, input,",
-					"   records, hold, internal, revision, deadline_at, failure,",
+					"   records, hold, internal, messages, revision, deadline_at, failure,",
 					"   created_at, updated_at)",
-					"VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+					"VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
 				].join("\n"),
 				params: [
 					run.id,
@@ -107,6 +108,7 @@ const createSqlLedger = (log: StatementType[]) => {
 					shortened(run.records),
 					shortened(run.hold),
 					shortened(run.internal),
+					shortened(run.messages),
 					String(run.revision),
 					String(run.deadlineAt),
 					shortened(run.failure),
@@ -130,7 +132,7 @@ const createSqlLedger = (log: StatementType[]) => {
 					"UPDATE runs SET",
 					"  status = $2, current_step = $3, records = $4, hold = $5,",
 					"  internal = $6, deadline_at = $7, failure = $8, updated_at = $9,",
-					"  revision = revision + 1",
+					"  messages = $11, revision = revision + 1",
 					"WHERE id = $1 AND revision = $10",
 				].join("\n"),
 				params: [
@@ -144,6 +146,7 @@ const createSqlLedger = (log: StatementType[]) => {
 					shortened(run.failure),
 					run.updatedAt,
 					String(expectedRevision),
+					shortened(run.messages),
 				],
 				result: matched ? "1 row" : "0 rows, another writer saved first",
 			});

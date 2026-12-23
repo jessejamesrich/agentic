@@ -31,6 +31,9 @@ type TotalsType = {
 	holds: number;
 	handlerCalls: number;
 	cleanHandlerCalls: number;
+	messagesSent: number;
+	messagesRead: number;
+	steered: number;
 	failedSeeds: number;
 	/** The seeds each kind of difference was found on. */
 	kinds: Map<string, number[]>;
@@ -67,6 +70,9 @@ const addOutcome = (
 	totals.holds += chaotic.holds.length;
 	totals.handlerCalls += chaotic.handlerCalls;
 	totals.cleanHandlerCalls += clean.handlerCalls;
+	totals.messagesSent += chaotic.messagesSent;
+	totals.messagesRead += chaotic.messagesRead;
+	totals.steered += chaotic.steered;
 };
 
 const addFailure = (
@@ -100,6 +106,11 @@ const summaryOf = (
 		`${totals.writeGiveUps} write give-ups`,
 		`${totals.holds} holds`,
 		`handler calls ${totals.handlerCalls} vs ${totals.cleanHandlerCalls} clean`,
+		...(scenario.signals
+			? [
+					`${totals.messagesSent} messages, ${totals.messagesRead} read, ${totals.steered} steered`,
+				]
+			: []),
 		`FAILED ${totals.failedSeeds}`,
 	].join(", ");
 
@@ -118,6 +129,9 @@ const runSeeds = async (
 		holds: 0,
 		handlerCalls: 0,
 		cleanHandlerCalls: 0,
+		messagesSent: 0,
+		messagesRead: 0,
+		steered: 0,
 		failedSeeds: 0,
 		kinds: new Map(),
 	};

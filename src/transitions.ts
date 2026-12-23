@@ -246,6 +246,19 @@ export const afterStep = (
 		? moveOn(graph, withRecord(run, finished), finished)
 		: null;
 
+/** Records a finished step outside every fan and moves the run to a step its flow does not name. */
+export const afterStepGoingTo = (
+	graph: GraphType,
+	run: RunType,
+	finished: FinishedStepType,
+	target: string,
+): WriteType | null => {
+	if (!canRecord(run, recordKeyOf(finished.stepKey, finished.pass)))
+		return null;
+	const moved = { ...withRecord(run, finished), currentStep: target };
+	return { run: moved, dispatches: currentDispatch(graph, moved) };
+};
+
 /** Records a finished step and holds the run there, dispatching nothing. */
 export const afterStepThatHolds = (
 	run: RunType,
