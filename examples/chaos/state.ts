@@ -9,10 +9,12 @@
  */
 
 import { seededRandom } from "./random";
+import { drawSignals } from "./steer";
 import { createWatchedStore } from "./store";
 
 import type { DispatchType, JsonValueType } from "../../src";
 import type { ScenarioType } from "./scenarios";
+import type { SentType, SignalType } from "./steer";
 import type { WatchedStoreType } from "./store";
 
 export type OutcomeType = {
@@ -36,6 +38,10 @@ export type OutcomeType = {
 	stalls: number;
 	overlaps: number;
 	writeGiveUps: number;
+	/** Messages sent, read, and read with an answer that did more than carry on. */
+	messagesSent: number;
+	messagesRead: number;
+	steered: number;
 };
 
 /** Thrown where a process would have died. */
@@ -75,6 +81,9 @@ export type StateType = {
 	cancelAtDelivery: number;
 	cancelRequested: boolean;
 	cancelLanded: boolean;
+	/** The messages still to send, soonest first. */
+	signals: SignalType[];
+	sent: SentType[];
 	deadlinePassesAtDelivery: number;
 	deadlinePassed: boolean;
 	resumes: number;
@@ -122,6 +131,10 @@ export const createState = (
 		chaotic && wanted ? Math.floor(random() * (cleanDeliveries + 2)) : -1;
 	const cancelAtDelivery = pickDelivery(scenario.cancel);
 	const deadlinePassesAtDelivery = pickDelivery(scenario.deadline);
+	const signals =
+		chaotic && scenario.signals
+			? drawSignals(random, scenario.signals, cleanDeliveries)
+			: [];
 	return {
 		scenario,
 		random,
@@ -141,6 +154,8 @@ export const createState = (
 		cancelAtDelivery,
 		cancelRequested: false,
 		cancelLanded: false,
+		signals,
+		sent: [],
 		deadlinePassesAtDelivery,
 		deadlinePassed: false,
 		resumes: 0,

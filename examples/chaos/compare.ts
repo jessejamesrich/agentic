@@ -109,6 +109,7 @@ export const compareOutcomes = (
 		...clean.faults.map((fault) => `the clean run faulted: ${fault}`),
 		...new Set(chaotic.faults),
 	];
+	if (compare === "steered") return found;
 	if (compare !== "subset" && clean.status !== chaotic.status)
 		found.push(
 			`status ${chaotic.status}, clean run ${clean.status} ${chaotic.failure}`,

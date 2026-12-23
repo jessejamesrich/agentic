@@ -103,6 +103,8 @@ one record, so it suits runs of hundreds or a few thousand steps, not millions.
 | record | What a finished step left behind: its output, and when. One per step and pass, or one per step in a loop that keeps only its latest pass. |
 | dispatch | One job for the queue: this step of this run, on this pass, and the pass it replaces when its loop keeps only the latest. |
 | ledger | Where runs are kept. Three functions you provide. |
+| message | Something sent to a running run with `signal`, kept on the run until a steer reads it. |
+| steer | Your function that reads a run's new messages before its next step and answers what the run does. |
 
 ## Declaring a workflow
 
@@ -337,6 +339,64 @@ called. A later step that names `propose` in `reads` finds the decision in
 `context.decisions.propose`. A step inside a fan's branch cannot hold; hold in
 a step after the fan has joined.
 
+## Steering a run while it runs
+
+A workflow that declares `steerable: true` takes messages while it runs.
+`runner.signal` keeps a message on the run's own record. Before the run's next
+step outside every fan, and before each branch of a fan that runs in order,
+the runner hands every message nobody has read to the `steer` you gave it,
+with where the run stands. The steer answers, and the answer is saved in the
+same write that marks the messages read.
+
+```ts
+const runner = createRunner(workflow, {
+	...ledger,
+	enqueue,
+	runStep,
+	steer: async ({ messages }) => {
+		const said = messages.map((one) => one.body);
+		if (said.includes("stop")) return { action: "stop", reason: "asked to" };
+		if (said.includes("skip")) return { action: "skip" };
+		return { action: "continue" };
+	},
+});
+
+// from anywhere, while the run goes on
+await runner.signal(runId, { id: "message-1", body: "skip" });
+```
+
+| Answer | Before a step outside every fan | Before a branch of a fan that runs in order |
+| --- | --- | --- |
+| `continue` | The step runs. | The branch runs. |
+| `skip` | The step is recorded as `{ skipped: true, reason }`, and its flow applies as though it returned that. | The branch ends there, recorded as skipped, and the next one starts. |
+| `stop` | The run is cancelled with the reason. | That branch and every one after it are skipped, and the join runs with the branches that finished. |
+| `goto` | The run moves to the step named, forwards or back. | Refused, and the run fails. |
+
+A step already running finishes first, and `cancel` stays the way to stop a
+run at once. Messages sent while a parallel fan runs are read before its join.
+
+Every message read reaches each later step as `context.messages`, oldest
+first, which is how an instruction in plain words shapes the work still to
+do. A join sees a skipped branch with `skipped: true`.
+
+`goto` puts every step from the one named on a new pass, which its record key
+names as `@goto=1`, and each loop counts again from zero. What ran before
+stays recorded, and a step reads it through `outputs` and `latest` the way it
+reads an earlier pass of a loop.
+
+The `id` is yours, and it makes a resend safe: a message sent again under its
+id is kept once, and `signal` still answers `true`. It answers `false` for a
+run that has finished or does not exist, and throws `MessageRefusedError` for
+a workflow that is not steerable. A runner that holds a steerable workflow
+must be given a `steer`.
+
+The steer may ask a model; `examples/with-a-steer.ts` does. If the process
+dies after the steer answers and before the answer is saved, the next delivery
+asks again, as it would run a step again. Once the answer is saved it is never
+asked about those messages again. A steer that throws counts as a failed
+attempt of the step it was asked before, and is tried again as that step would
+be.
+
 ## Wiring a queue
 
 The engine calls `enqueue` with a dispatch, and your worker hands each job back
@@ -406,6 +466,7 @@ CREATE TABLE runs (
 	failure          jsonb,
 	output           jsonb,
 	parent           jsonb,
+	messages         jsonb NOT NULL DEFAULT '[]',
 	created_at       timestamptz NOT NULL,
 	updated_at       timestamptz NOT NULL
 );
@@ -514,6 +575,13 @@ Every looping workflow runs a second time with its loops keeping only their
 latest pass, under the same chaos and under stalled duplicates, where a late
 delivery of a replaced pass is the case to break.
 
+The `steered` scenarios send messages to a run at deliveries the seed picks:
+stop, skip, go back to the first step, or carry on. Where a message lands
+depends on timing, so a steered run is not compared with the clean one. It is
+held instead to what its messages are owed: every message `signal` said was
+kept is on the run once, every read carries the answer its messages call for,
+and every skipped step was skipped by an answer.
+
 ```sh
 npm run chaos                # every scenario, 20 seeds, a few minutes
 npm run chaos -- 40 1 deep   # 40 seeds from seed 1, scenarios named deep*
@@ -537,6 +605,7 @@ its step replaces in the same write.
 | `npm run example:outage` | A retry curve against a 60 second outage. | Redis |
 | `npm run example:gemini` | A fan of model calls joined into one answer. | Redis, a Gemini key |
 | `npm run example:models` | Several models in parallel with a review loop. | Redis, a Gemini key |
+| `npm run example:steer` | A run steered by messages a model reads, one word at a time. | A Gemini key |
 
 Copy `.env.example` to `.env.local` and fill in what the example needs.
 

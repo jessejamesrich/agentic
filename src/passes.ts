@@ -12,6 +12,8 @@
 import {
 	countOf,
 	firstPass,
+	gotoPassName,
+	gotosKey,
 	loopKeyOf,
 	loopPassesKey,
 	onSamePath,
@@ -31,21 +33,29 @@ const loopCounterKey = (
 ): string =>
 	loopPassesKey(stepKeyAt(loopName, path.slice(0, graph.depthOf(loopName))));
 
-/** The pass a step key is on now, as `outer=1,inner=0`, or `0` outside every loop. */
+/**
+ * The pass a step key is on now, as `outer=1,inner=0`, or `0` outside every
+ * loop. Once a steer has sent the run to another step, every pass also names
+ * how many times, as `@goto=1,outer=0`, so a step the run comes back to is a
+ * new record.
+ */
 export const passFor = (
 	graph: GraphType,
 	run: RunType,
 	stepKey: string,
 ): string => {
-	const loops = graph.loopsCounting(stepNameOf(stepKey));
-	if (loops.length === 0) return firstPass;
+	const gotos = countOf(run.internal[gotosKey]);
 	const path = pathOf(stepKey);
-	return loops
-		.map(
-			(loopName) =>
-				`${loopName}=${countOf(run.internal[loopCounterKey(graph, loopName, path)])}`,
-		)
-		.join(",");
+	const counts = [
+		...(gotos > 0 ? [`${gotoPassName}=${gotos}`] : []),
+		...graph
+			.loopsCounting(stepNameOf(stepKey))
+			.map(
+				(loopName) =>
+					`${loopName}=${countOf(run.internal[loopCounterKey(graph, loopName, path)])}`,
+			),
+	];
+	return counts.length === 0 ? firstPass : counts.join(",");
 };
 
 /** Zeroes the count of every loop inside a loop's body, in this branch and the ones inside it. */

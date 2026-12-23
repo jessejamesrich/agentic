@@ -107,6 +107,12 @@ export const loopPassesKey = (loopKey: string): string =>
 	`${loopPrefix}${loopKey}${loopSuffix}`;
 
 /** The loop step key a pass counter belongs to, or null for any other key. */
+/** How many times a steer has sent the run to another step, which every pass after names. */
+export const gotosKey = "steer:gotos";
+
+/** The name the goto count goes by in a pass. It holds the pass separator, so no step can be called it. */
+export const gotoPassName = `${passSeparator}goto`;
+
 export const loopKeyOf = (internalKey: string): string | null =>
 	internalKey.startsWith(loopPrefix) && internalKey.endsWith(loopSuffix)
 		? internalKey.slice(loopPrefix.length, -loopSuffix.length)

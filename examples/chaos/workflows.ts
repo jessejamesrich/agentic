@@ -331,6 +331,13 @@ export const ordered = defineWorkflow({
 	],
 });
 
+/** `ordered` taking messages while it runs, steered before each chapter and each step outside its fans. */
+export const steered = defineWorkflow({
+	...ordered,
+	name: "steered",
+	steerable: true,
+});
+
 /** The run each batch is done by: a fan over its items, then a tally that can fail the run. */
 export const batchWork = defineWorkflow({
 	name: "batchWork",

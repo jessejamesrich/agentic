@@ -23,6 +23,7 @@
 import { ChildRunFailedError, RunWriteConflictError } from "../../src";
 import { PersistentStepError, TransientStepError } from "./handler";
 import { stepOf } from "./scenarios";
+import { steerAnswerOf } from "./steer";
 import {
 	CrashError,
 	createGate,
@@ -40,6 +41,7 @@ import type {
 	RunnerType,
 	StepContextType,
 } from "../../src";
+import type { SignalType } from "./steer";
 import type { StateType } from "./state";
 
 const transientOdds = 0.08;
@@ -134,6 +136,27 @@ export const runnerOptions = (
 			throw new TransientStepError(`${context.key} fails this once`);
 		return handler(context);
 	},
+	// Fails as a handler does, never on the last attempt, and answers from the messages alone.
+	...(state.scenario.workflow.steerable === true
+		? {
+				steer: async (context) => {
+					await pause(state);
+					if (
+						state.chaotic &&
+						context.attempt < 2 &&
+						state.random() < transientOdds
+					)
+						throw new TransientStepError(
+							`the steer before ${context.key} fails this once`,
+						);
+					return steerAnswerOf(
+						context.messages.map((message) => message.body),
+						context.branch !== null,
+						state.scenario.workflow.initialStep,
+					);
+				},
+			}
+		: {}),
 	now: () => new Date(Date.now() + state.clockOffsetMs),
 	maxAttempts: 3,
 	maxWriteAttempts: state.scenario.maxWriteAttempts ?? 64,
@@ -243,6 +266,30 @@ const cancelRun = async (
 		state.cancelLanded = true;
 };
 
+/** Sends a message as a caller that tries again when `signal` crashes, noting whether the run holds it. */
+const sendSignal = async (
+	state: StateType,
+	runner: RunnerType,
+	signal: SignalType,
+): Promise<void> => {
+	await pause(state);
+	for (let tries = 0; tries < retryLimit; tries += 1) {
+		try {
+			const kept = await runner.signal(runId, {
+				id: signal.id,
+				body: signal.body,
+			});
+			state.sent.push({ ...signal, kept });
+			return;
+		} catch (error) {
+			if (error instanceof CrashError) continue;
+			state.store.faults.push(`signal threw ${String(error)}`);
+			return;
+		}
+	}
+	state.sent.push({ ...signal, kept: null });
+};
+
 const passDeadline = (state: StateType): void => {
 	const due =
 		!state.deadlinePassed &&
@@ -272,6 +319,14 @@ const deliverBatch = async (
 		state.cancelRequested = true;
 		// Beside the batch, so a handler is in flight when the cancel lands.
 		work.push(track(state, cancelRun(state, runner)));
+	}
+	for (
+		let due = state.signals[0];
+		due && due.at <= state.deliveries;
+		due = state.signals[0]
+	) {
+		state.signals.shift();
+		work.push(track(state, sendSignal(state, runner, due)));
 	}
 	await Promise.race([Promise.all(work), stalled]);
 };
