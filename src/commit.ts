@@ -18,11 +18,11 @@ import type { RunEventType, RunnerOptionsType, RunType } from "./types.js";
 export type CommitType = (
 	runId: string,
 	buildWrite: (run: RunType) => WriteType | null,
-	/** The run the caller already loaded, used for the first try. */
+	// The run the caller already loaded, used for the first try.
 	loaded?: RunType,
 ) => Promise<boolean>;
 
-/** Answers whether its own write was the one that landed. */
+// Answers whether its own write was the one that landed.
 export const createCommit =
 	(
 		options: RunnerOptionsType,

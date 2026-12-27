@@ -52,7 +52,7 @@ describe("a step the queue re-ran", () => {
 
 		for (const dispatch of enqueued) await runner.execute(dispatch);
 
-		expect(work.mock.calls.length).toBe(calls);
+		expect(work).toHaveBeenCalledTimes(calls);
 	});
 
 	it("says a step was replayed rather than pretending it ran", async () => {
@@ -176,8 +176,7 @@ describe("a loop step delivered twice on one pass", () => {
 			after?.internal["loop:judge:passes"],
 		);
 		expect(work).toHaveBeenCalledTimes(1);
-		// The start, the first delivery's dispatch of pass one, and the redelivery's
-		// dispatch of the same pass, which a queue takes as one job.
+		// The start, then pass one dispatched by both deliveries, which a queue takes as one job.
 		expect(
 			enqueued
 				.filter((one) => one.stepKey === "judge")

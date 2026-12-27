@@ -39,7 +39,7 @@ const sleep = (ms: number): Promise<void> =>
 
 type CallType = { stepKey: string; outcome: "answered" | "refused" };
 
-/** Stands in for a model API: it refuses the first calls made for one step key, then answers. */
+// Stands in for a model API: it refuses the first calls made for one step key, then answers.
 const createProvider = (refusedStepKey: string, refusals: number) => {
 	const calls: CallType[] = [];
 	const complete = async (

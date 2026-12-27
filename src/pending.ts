@@ -26,7 +26,7 @@ import type { DispatchType, RunType, StepRecordType } from "./types.js";
 
 type TargetType = { stepKey: string; pass: string };
 
-/** The pass of the record a step on this pass will replace, in a loop that keeps only its latest pass. */
+// The pass of the record a step on this pass will replace, in a loop that keeps only its latest pass.
 const replacedPassOf = (
 	graph: GraphType,
 	run: RunType,
@@ -43,7 +43,7 @@ const replacedPassOf = (
 	return earlier === undefined ? undefined : passOfRecordKey(earlier);
 };
 
-/** The job for a step on a pass, naming the pass it replaces when its loop keeps only the latest. */
+// The job for a step on a pass, naming the pass it replaces when its loop keeps only the latest.
 export const dispatchOf = (
 	graph: GraphType,
 	run: RunType,
@@ -59,7 +59,7 @@ export const dispatchOf = (
 	};
 };
 
-/** The newest record of a step from another pass of the loops that keep only their latest, which is the one that replaced this pass. */
+// The newest record of a step from another pass of the loops that keep only their latest, which is the one that replaced this pass.
 const replacingRecordOf = (
 	graph: GraphType,
 	run: RunType,
@@ -76,7 +76,7 @@ const replacingRecordOf = (
 		.sort(([, left], [, right]) => right.sequence - left.sequence)[0]?.[1];
 };
 
-/** Whether a step's job is for a pass its loop has since replaced, which a delivery has nothing left to do for. */
+// Whether a step's job is for a pass its loop has since replaced, which a delivery has nothing left to do for.
 export const isReplacedPass = (
 	graph: GraphType,
 	run: RunType,
@@ -87,7 +87,7 @@ export const isReplacedPass = (
 	run.records[recordKeyOf(stepKey, pass)] === undefined &&
 	pass !== passFor(graph, run, stepKey);
 
-/** The dispatch for a run's current step, or none when a fan is open or the run is not running. */
+// The dispatch for a run's current step, or none when a fan is open or the run is not running.
 export const currentDispatch = (
 	graph: GraphType,
 	run: RunType,
@@ -103,7 +103,7 @@ export const currentDispatch = (
 				),
 			];
 
-/** Whether a failure has ended a branch around a step: a fan's join is recorded already, or the run has left its outermost fan. */
+// Whether a failure has ended a branch around a step: a fan's join is recorded already, or the run has left its outermost fan.
 export const inEndedBranch = (
 	graph: GraphType,
 	run: RunType,
@@ -132,7 +132,7 @@ export const inEndedBranch = (
 	return false;
 };
 
-/** Follows what each recorded step dispatched until it reaches steps with no record. */
+// Follows what each recorded step dispatched until it reaches steps with no record.
 const unrecordedTargets = (
 	graph: GraphType,
 	run: RunType,
@@ -151,7 +151,7 @@ const unrecordedTargets = (
 			: [dispatchOf(graph, run, target.stepKey, target.pass)];
 	});
 
-/** Every job a run is waiting on: its current step, or the step each open branch has reached. */
+// Every job a run is waiting on: its current step, or the step each open branch has reached.
 export const pendingDispatches = (
 	graph: GraphType,
 	run: RunType,

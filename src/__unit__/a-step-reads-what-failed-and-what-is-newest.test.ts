@@ -226,6 +226,7 @@ describe("the newest output of a step that ran more than once", () => {
 	it("is handed by step name, whatever the clock says", async () => {
 		let latest: unknown = null;
 		let all: string[] = [];
+		// Every record is written at the same instant, so only their order can tell them apart.
 		const { runner, drain } = createHarness(
 			revising,
 			(context): JsonValueType => {
@@ -237,7 +238,6 @@ describe("the newest output of a step that ran more than once", () => {
 				}
 				return {};
 			},
-			// Every record is written at the same instant, so only their order can tell them apart.
 			{ now: () => new Date("2026-01-01T00:00:00.000Z") },
 		);
 		await runner.start({ runId: "run", input: {} });

@@ -22,7 +22,7 @@ const gated = defineWorkflow({
 	steps: [step("propose", { kind: "next", step: "apply" }), step("apply")],
 });
 
-/** A harness whose `propose` step holds unless `approved` is true. */
+// A harness whose `propose` step holds unless `approved` is true.
 const proposing = (approved: boolean) =>
 	createHarness(gated, (context): JsonValueType => {
 		if (context.step === "apply") return { applied: true };

@@ -27,7 +27,7 @@ const step = (
 	...more,
 });
 
-/** Three fans, one inside the next, around a loop a choice can leave. */
+// Three fans, one inside the next, around a loop a choice can leave.
 export const deep = defineWorkflow({
 	name: "deep",
 	version: "1",
@@ -65,7 +65,7 @@ export const deep = defineWorkflow({
 	],
 });
 
-/** A loop around a fan whose branches choose between a fan of their own and a plain step. */
+// A loop around a fan whose branches choose between a fan of their own and a plain step.
 export const mixed = defineWorkflow({
 	name: "mixed",
 	version: "1",
@@ -101,7 +101,7 @@ export const mixed = defineWorkflow({
 	],
 });
 
-/** A loop around a fan, around a loop around a fan, around a loop a choice can leave. */
+// A loop around a fan, around a loop around a fan, around a loop a choice can leave.
 export const rounds = defineWorkflow({
 	name: "rounds",
 	version: "1",
@@ -142,7 +142,7 @@ export const rounds = defineWorkflow({
 	],
 });
 
-/** Two fans that fail the run when a branch fails. */
+// Two fans that fail the run when a branch fails.
 export const strict = defineWorkflow({
 	name: "strict",
 	version: "1",
@@ -167,7 +167,7 @@ export const strict = defineWorkflow({
 	],
 });
 
-/** A loop around a fan of one-step branches. */
+// A loop around a fan of one-step branches.
 export const flat = defineWorkflow({
 	name: "flat",
 	version: "1",
@@ -190,7 +190,7 @@ export const flat = defineWorkflow({
 	],
 });
 
-/** A fan of one-step branches with no loop around it. */
+// A fan of one-step branches with no loop around it.
 export const flatOnce = defineWorkflow({
 	name: "flatOnce",
 	version: "1",
@@ -208,7 +208,7 @@ export const flatOnce = defineWorkflow({
 	],
 });
 
-/** Steps that can hold: a plain step, a fan, a join that chooses, a loop and the last step. */
+// Steps that can hold: a plain step, a fan, a join that chooses, a loop and the last step.
 export const gated = defineWorkflow({
 	name: "gated",
 	version: "1",
@@ -234,7 +234,7 @@ export const gated = defineWorkflow({
 	],
 });
 
-/** One fan of two-step branches, for fans of more than a hundred. */
+// One fan of two-step branches, for fans of more than a hundred.
 export const wide = defineWorkflow({
 	name: "wide",
 	version: "1",
@@ -252,7 +252,7 @@ export const wide = defineWorkflow({
 	],
 });
 
-/** One fan of one-step branches, for fans of more than a hundred. */
+// One fan of one-step branches, for fans of more than a hundred.
 export const wideFlat = defineWorkflow({
 	name: "wideFlat",
 	version: "1",
@@ -269,7 +269,7 @@ export const wideFlat = defineWorkflow({
 	],
 });
 
-/** A fan that collects around fans that fail their run, so a failure passes out to the outer branch. */
+// A fan that collects around fans that fail their run, so a failure passes out to the outer branch.
 export const strictInsideCollect = defineWorkflow({
 	name: "strictInsideCollect",
 	version: "1",
@@ -294,7 +294,7 @@ export const strictInsideCollect = defineWorkflow({
 	],
 });
 
-/** A loop around a fan that runs in order, whose branches each walk a fan in order that fails its branch. */
+// A loop around a fan that runs in order, whose branches each walk a fan in order that fails its branch.
 export const ordered = defineWorkflow({
 	name: "ordered",
 	version: "1",
@@ -331,14 +331,14 @@ export const ordered = defineWorkflow({
 	],
 });
 
-/** `ordered` taking messages while it runs, steered before each chapter and each step outside its fans. */
+// `ordered` taking messages while it runs, steered before each chapter and each step outside its fans.
 export const steered = defineWorkflow({
 	...ordered,
 	name: "steered",
 	steerable: true,
 });
 
-/** The run each batch is done by: a fan over its items, then a tally that can fail the run. */
+// The run each batch is done by: a fan over its items, then a tally that can fail the run.
 export const batchWork = defineWorkflow({
 	name: "batchWork",
 	version: "1",
@@ -355,7 +355,7 @@ export const batchWork = defineWorkflow({
 	],
 });
 
-/** A fan that fails its run around one in order whose branches are child runs, with a workflow error step that a failure at either depth leads to. */
+// A fan that fails its run around one in order whose branches are child runs, with a workflow error step that a failure at either depth leads to.
 export const guarded = defineWorkflow({
 	name: "guarded",
 	version: "1",
@@ -385,7 +385,7 @@ export const guarded = defineWorkflow({
 	],
 });
 
-/** A fan whose branches are each a child run, then a child run outside the fan whose failure leads to onError. */
+// A fan whose branches are each a child run, then a child run outside the fan whose failure leads to onError.
 export const batched = defineWorkflow({
 	name: "batched",
 	version: "1",
@@ -408,11 +408,7 @@ export const batched = defineWorkflow({
 	],
 });
 
-/**
- * A workflow with every loop keeping only its latest pass. Under chaos a pass
- * replaced while one of its jobs is still out there is the case to break: the
- * late job must do nothing, and a lost one must be found on the pass reached.
- */
+// Loops keep their latest pass: a replaced pass's late job must do nothing, a lost one is found again.
 const keepingLatest = (workflow: WorkflowType): WorkflowType =>
 	defineWorkflow({
 		...workflow,

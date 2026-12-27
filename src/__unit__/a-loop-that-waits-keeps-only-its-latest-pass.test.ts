@@ -39,7 +39,7 @@ const waiting = (keep?: "latest", maxPasses = 50) =>
 		],
 	});
 
-/** Ready on the given pass of the wait. */
+// Ready on the given pass of the wait.
 const readyOn =
 	(pass: number): HandlerType =>
 	(context): JsonValueType => {

@@ -27,7 +27,7 @@ const fanTo = (
 	...(inOrder ? { inOrder } : {}),
 });
 
-/** Sections of options, with an error step that marks the work failed. */
+// Sections of options, with an error step that marks the work failed.
 const guardedWith = (more: { inOrder?: boolean; sections?: FanFailureType }) =>
 	defineWorkflow({
 		name: "guarded",

@@ -19,13 +19,9 @@ export type WatchedStoreType = Pick<
 	LedgerType,
 	"loadRun" | "saveRun" | "createRun"
 > & {
-	/** Reads a run without going through the runner. */
 	peek: (runId: string) => RunType | null;
-	/** The id of every run in the store, sorted. */
 	runIds: () => string[];
-	/** Drops a run's deadline, as a consumer does before it resumes the run. */
 	clearDeadline: (runId: string) => void;
-	/** Every fault seen so far, as sentences. */
 	faults: string[];
 };
 
@@ -43,10 +39,10 @@ const statusFault = (before: RunType, after: RunType): string | null => {
 		: `saveRun: status ${before.status} became ${after.status}`;
 };
 
-/** The step key a record key belongs to, without its pass. */
+// The step key a record key belongs to, without its pass.
 const stepKeyOfRecord = (key: string): string => key.split("@")[0] ?? key;
 
-/** Whether the same write added a later pass of the step, which replaces this record in a loop that keeps only its latest pass. */
+// Whether the same write added a later pass of the step, which replaces this record in a loop that keeps only its latest pass.
 const replacedIn = (key: string, before: RunType, after: RunType): boolean =>
 	Object.keys(after.records).some(
 		(added) =>
@@ -71,7 +67,7 @@ const recordFaults = (before: RunType, after: RunType): string[] => {
 	return faults;
 };
 
-/** Answers an empty store. */
+// Answers an empty store.
 export const createWatchedStore = (): WatchedStoreType => {
 	const runs = new Map<string, RunType>();
 	const faults: string[] = [];

@@ -22,6 +22,7 @@ import { scenarios } from "./scenarios";
 import type { OutcomeType } from "./state";
 import type { ScenarioType } from "./scenarios";
 
+// kinds holds the seeds each kind of difference was found on.
 type TotalsType = {
 	records: number;
 	crashes: number;
@@ -35,7 +36,6 @@ type TotalsType = {
 	messagesRead: number;
 	steered: number;
 	failedSeeds: number;
-	/** The seeds each kind of difference was found on. */
 	kinds: Map<string, number[]>;
 };
 
@@ -50,7 +50,7 @@ const wholeNumber = (text: string | undefined, fallback: number): number => {
 	return Number.isInteger(value) && value >= 0 ? value : Number.NaN;
 };
 
-/** Strips keys and numbers from a difference, so the same fault on two seeds counts as one kind. */
+// Strips keys and numbers from a difference, so the same fault on two seeds counts as one kind.
 const kindOf = (difference: string): string =>
 	difference
 		.replaceAll(/[#@][^ ]*/g, "")
@@ -114,7 +114,7 @@ const summaryOf = (
 		`FAILED ${totals.failedSeeds}`,
 	].join(", ");
 
-/** Runs one scenario over the seeds, prints its line, and answers how many seeds failed. */
+// Runs one scenario over the seeds, prints its line, and answers how many seeds failed.
 const runSeeds = async (
 	scenario: ScenarioType,
 	seeds: number,

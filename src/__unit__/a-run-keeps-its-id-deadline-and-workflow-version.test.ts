@@ -37,8 +37,8 @@ describe("the run's own record", () => {
 	});
 
 	it("reads a deadline carrying an offset as the instant it names", async () => {
+		// 23:00 at -05:00 is 04:00Z the next day, three hours after the harness clock.
 		const { runner, drain, ledger } = createHarness(single, () => "done", {
-			// 23:00 at -05:00 is 04:00Z the next day, three hours after this.
 			now: () => new Date("2026-12-15T01:00:00.000Z"),
 		});
 		await runner.start({

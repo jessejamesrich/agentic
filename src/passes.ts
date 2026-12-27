@@ -7,6 +7,10 @@
  * that count, so a second visit is a new record and a redelivery of the first
  * visit still finds the first. A loop inside a fan's branch counts once per
  * branch, since each item goes round on its own.
+ *
+ * Once a steer has sent the run to another step, every pass also names how
+ * many times, as `@goto=1,outer=0`, so a step the run comes back to is a new
+ * record.
  */
 
 import {
@@ -25,7 +29,7 @@ import {
 import type { GraphType } from "./graph.js";
 import type { JsonObjectType, RunType, StepType } from "./types.js";
 
-/** Where a loop keeps its count for the branch a path sits in. */
+// Where a loop keeps its count for the branch a path sits in.
 const loopCounterKey = (
 	graph: GraphType,
 	loopName: string,
@@ -33,12 +37,7 @@ const loopCounterKey = (
 ): string =>
 	loopPassesKey(stepKeyAt(loopName, path.slice(0, graph.depthOf(loopName))));
 
-/**
- * The pass a step key is on now, as `outer=1,inner=0`, or `0` outside every
- * loop. Once a steer has sent the run to another step, every pass also names
- * how many times, as `@goto=1,outer=0`, so a step the run comes back to is a
- * new record.
- */
+// The pass a step key is on now, as `outer=1,inner=0`, or `0` outside every loop.
 export const passFor = (
 	graph: GraphType,
 	run: RunType,
@@ -58,7 +57,7 @@ export const passFor = (
 	return counts.length === 0 ? firstPass : counts.join(",");
 };
 
-/** Zeroes the count of every loop inside a loop's body, in this branch and the ones inside it. */
+// Zeroes the count of every loop inside a loop's body, in this branch and the ones inside it.
 const zeroInnerLoops = (
 	graph: GraphType,
 	internal: JsonObjectType,
@@ -75,7 +74,7 @@ const zeroInnerLoops = (
 	}
 };
 
-/** Counts one pass of a loop in `internal` and answers the step that follows, and whether the loop goes round again. */
+// Counts one pass of a loop in `internal` and answers the step that follows, and whether the loop goes round again.
 export const countPass = (
 	graph: GraphType,
 	internal: JsonObjectType,
@@ -93,7 +92,7 @@ export const countPass = (
 	return { stepName: loop.flow.back, repeats: true };
 };
 
-/** Each loop a step is inside: the pass it is on and the loop's `maxPasses`. */
+// Each loop a step is inside: the pass it is on and the loop's `maxPasses`.
 export const loopsAround = (
 	graph: GraphType,
 	run: RunType,

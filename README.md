@@ -480,8 +480,9 @@ CREATE TABLE runs (
   It returns `true` when a row was updated and `false` when none was.
 
 That `WHERE` is the one rule everything rests on. When two workers write the
-same run, the second is refused, reloads and builds its write again. It is what
-makes a fan join exactly once.
+same run, the second is refused, reloads and builds its write again, up to the
+runner's `maxWriteAttempts` (16 unless you say otherwise). It is what makes a
+fan join exactly once.
 
 Write the run's records as they are, never merged with what is stored. They are
 not append-only: a step in a loop that keeps only its latest pass replaces its

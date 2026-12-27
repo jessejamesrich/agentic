@@ -108,7 +108,7 @@ import type {
 	WorkflowType,
 } from "./types.js";
 
-/** What a handler did besides return: asked to hold, chose a step, or read what it had not declared. */
+// What a handler did besides return: asked to hold, chose a step, or read what it had not declared.
 type HandlerAsksType = {
 	holdReason: string | null;
 	holdSubject: HoldSubjectType | undefined;
@@ -117,7 +117,7 @@ type HandlerAsksType = {
 	failReason: string | null;
 };
 
-/** What is recorded for a step that failed without failing the run. */
+// What is recorded for a step that failed without failing the run.
 const failureOutput = (reason: string, error?: unknown): StepFailureType => {
 	if (!(error instanceof Error)) return { failed: true, reason };
 	const { code, status } = error as { code?: unknown; status?: unknown };
@@ -192,7 +192,7 @@ const contextFor = (
 	};
 };
 
-/** A fault in the handler that no retry would change, or null. */
+// A fault in the handler that no retry would change, or null.
 const handlerFault = (
 	step: StepType,
 	stepKey: string,
@@ -213,7 +213,7 @@ const handlerFault = (
 	return null;
 };
 
-/** The graphs a runner holds, by workflow name. Throws for a step that names a workflow it was not given. */
+// The graphs a runner holds, by workflow name. Throws for a step that names a workflow it was not given.
 const graphsOf = (
 	workflows: readonly WorkflowType[],
 ): Map<string, GraphType> => {
@@ -263,7 +263,7 @@ const newRun = (
 	messages: [],
 });
 
-/** What a step asked a child run for, as it is kept in the parent run. */
+// What a step asked a child run for, as it is kept in the parent run.
 const askedOf = (
 	marker: JsonValueType | undefined,
 ): { input: JsonObjectType; chosen: string | null } | null => {
@@ -279,7 +279,7 @@ const askedOf = (
 	};
 };
 
-/** How many times one delivery follows a steer before it runs the step and leaves newer messages to the next boundary. */
+// How many times one delivery follows a steer before it runs the step and leaves newer messages to the next boundary.
 const maxSteersPerDelivery = 8;
 
 export const createRunner = (
@@ -304,7 +304,7 @@ export const createRunner = (
 
 	const only = held.length === 1 ? graphs.get(held[0]?.name ?? "") : undefined;
 
-	/** The graph for a workflow name, or the only one the runner holds when none is named. */
+	// The graph for a workflow name, or the only one the runner holds when none is named.
 	const graphNamed = (name: string | undefined): GraphType | undefined =>
 		name === undefined ? only : graphs.get(name);
 
@@ -333,7 +333,7 @@ export const createRunner = (
 		}
 	};
 
-	/** What a recorded step should have been followed by, in case that enqueue was lost. */
+	// What a recorded step should have been followed by, in case that enqueue was lost.
 	const followingRecorded = (
 		graph: GraphType,
 		run: RunType,
@@ -357,7 +357,7 @@ export const createRunner = (
 		);
 	};
 
-	/** Creates a run unless it exists already, and enqueues its first step. */
+	// Creates a run unless it exists already, and enqueues its first step.
 	const begin = async (
 		graph: GraphType,
 		params: Parameters<typeof newRun>[1],
@@ -405,7 +405,7 @@ export const createRunner = (
 		}
 	};
 
-	/** Runs one dispatched step. A steer that answers is followed and the step is looked at again, at most `steersLeft` more times. */
+	// Runs one dispatched step. A steer that answers is followed and the step is looked at again, at most `steersLeft` more times.
 	const executeStep = async (
 		dispatch: DispatchType,
 		steersLeft: number,
@@ -482,12 +482,7 @@ export const createRunner = (
 			);
 			return;
 		}
-		/**
-		 * Every write this delivery makes. A write for a pass a later one has
-		 * replaced would put the old pass back over the new, so it is refused
-		 * as a write for a recorded step is. Two deliveries of one step can
-		 * run at once, and the second may finish after the loop moved on.
-		 */
+		// A replaced pass's write is refused: a late second delivery would put the old pass back.
 		const stepCommit = (
 			buildWrite: (current: RunType) => WriteType | null,
 			loaded?: RunType,
@@ -527,7 +522,7 @@ export const createRunner = (
 			...(replacesOn.length > 0 ? { replacesOn } : {}),
 		});
 
-		/** Settles a step that is out of attempts: its onError step, a collected failure, or a failed run. */
+		// Settles a step that is out of attempts: its onError step, a collected failure, or a failed run.
 		const settleFailure = async (
 			reason: string,
 			error?: unknown,
@@ -573,7 +568,7 @@ export const createRunner = (
 			await fail(reason, false);
 		};
 
-		/** Records a step that did its work and moves the run on. */
+		// Records a step that did its work and moves the run on.
 		const settleSuccess = async (output: JsonValueType): Promise<void> => {
 			say(
 				"stepFinished",

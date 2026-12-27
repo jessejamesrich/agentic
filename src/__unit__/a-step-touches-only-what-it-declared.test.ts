@@ -33,7 +33,7 @@ const guarded = defineWorkflow({
 	],
 });
 
-/** Runs the workflow and answers what `ask` threw inside the named step. */
+// Runs the workflow and answers what `ask` threw inside the named step.
 const refusalIn = async (
 	stepName: string,
 	ask: (context: StepContextType) => void,

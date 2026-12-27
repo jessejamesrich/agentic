@@ -46,7 +46,7 @@ type UndeclaredReadType = (key: string) => void;
 const readsStep = (step: StepType, stepName: string): boolean =>
 	(step.reads ?? []).includes("*") || (step.reads ?? []).includes(stepName);
 
-/** Wraps values so that reading a step this one did not declare is reported. */
+// Wraps values so that reading a step this one did not declare is reported.
 const reportingUndeclaredReads = (
 	graph: GraphType,
 	step: StepType,
@@ -65,7 +65,7 @@ const reportingUndeclaredReads = (
 		},
 	});
 
-/** One field of every record a step may read, by record key. */
+// One field of every record a step may read, by record key.
 export const visibleRecords = (
 	graph: GraphType,
 	step: StepType,
@@ -93,7 +93,7 @@ export const visibleRecords = (
 		onUndeclaredRead,
 	);
 
-/** The newest record of each step among the records that match. */
+// The newest record of each step among the records that match.
 const newestByStep = (
 	run: RunType,
 	matches: (key: string) => boolean,
@@ -108,7 +108,7 @@ const newestByStep = (
 	return newest;
 };
 
-/** A step's branch: its item, its index, its own earlier outputs, and the branch around it. */
+// A step's branch: its item, its index, its own earlier outputs, and the branch around it.
 export const branchOf = (
 	graph: GraphType,
 	step: StepType,
@@ -158,7 +158,7 @@ export const branchOf = (
 	};
 };
 
-/** The item of the branch a step key is in, or null for a step outside every fan. A queue uses it to name or key a job. */
+// The item of the branch a step key is in, or null for a step outside every fan. A queue uses it to name or key a job.
 export const branchItemOf = (
 	workflow: WorkflowType,
 	run: RunType,
@@ -176,7 +176,7 @@ export const branchItemOf = (
 	return items[path.at(-1) ?? 0] ?? null;
 };
 
-/** The newest output of each step a step reads, on its own path and the paths around it. */
+// The newest output of each step a step reads, on its own path and the paths around it.
 export const latestOutputs = (
 	graph: GraphType,
 	step: StepType,
@@ -201,7 +201,7 @@ export const latestOutputs = (
 		onUndeclaredRead,
 	);
 
-/** The steps a step reads that failed without failing the run. */
+// The steps a step reads that failed without failing the run.
 export const failuresSeen = (
 	step: StepType,
 	path: readonly number[],
@@ -226,7 +226,7 @@ export const failuresSeen = (
 			};
 		});
 
-/** How the branch at a path ended, or undefined while it has not. */
+// How the branch at a path ended, or undefined while it has not.
 const endingOf = (
 	graph: GraphType,
 	fan: StepType,
@@ -256,7 +256,7 @@ const endingOf = (
 	};
 };
 
-/** Whether a recorded output is a `StepSkippedType`. */
+// Whether a recorded output is a `StepSkippedType`.
 export const isStepSkipped = (output: JsonValueType): boolean =>
 	output !== null &&
 	typeof output === "object" &&
@@ -264,7 +264,7 @@ export const isStepSkipped = (output: JsonValueType): boolean =>
 	output["skipped"] === true &&
 	typeof output["reason"] === "string";
 
-/** Whether a recorded output is a `StepFailureType`. */
+// Whether a recorded output is a `StepFailureType`.
 export const isStepFailure = (output: JsonValueType): boolean =>
 	output !== null &&
 	typeof output === "object" &&
@@ -272,7 +272,7 @@ export const isStepFailure = (output: JsonValueType): boolean =>
 	output["failed"] === true &&
 	typeof output["reason"] === "string";
 
-/** Whether a record was written on the pass a join is on, for the loops they share. */
+// Whether a record was written on the pass a join is on, for the loops they share.
 const onPassOf = (recordKey: string, joinPass: string): boolean => {
 	const cut = recordKey.indexOf(passSeparator);
 	const counts = cut === -1 ? [] : recordKey.slice(cut + 1).split(",");
@@ -282,7 +282,7 @@ const onPassOf = (recordKey: string, joinPass: string): boolean => {
 	);
 };
 
-/** How each branch of the fan a step joins ended, in the order of the fan's list, or null for a step that joins none. */
+// How each branch of the fan a step joins ended, in the order of the fan's list, or null for a step that joins none.
 export const branchResults = (
 	graph: GraphType,
 	step: StepType,
@@ -322,7 +322,7 @@ export const branchResults = (
 		.sort((left, right) => left.index - right.index);
 };
 
-/** A step's output as plain data, since a handler may return a proxy it was handed. */
+// A step's output as plain data, since a handler may return a proxy it was handed.
 export const toPlainJson = (value: JsonValueType): JsonValueType => {
 	if (Array.isArray(value)) return value.map(toPlainJson);
 	if (value !== null && typeof value === "object")
@@ -332,7 +332,7 @@ export const toPlainJson = (value: JsonValueType): JsonValueType => {
 	return value;
 };
 
-/** The keys a step declared in `produces` that its output does not carry. */
+// The keys a step declared in `produces` that its output does not carry.
 export const missingKeys = (
 	step: StepType,
 	output: JsonValueType,
@@ -347,7 +347,7 @@ export const missingKeys = (
 	);
 };
 
-/** The body of every message a run has read, oldest first. */
+// The body of every message a run has read, oldest first.
 export const messagesRead = (run: RunType): JsonValueType[] =>
 	run.messages
 		.filter((message) => message.readAt !== null)

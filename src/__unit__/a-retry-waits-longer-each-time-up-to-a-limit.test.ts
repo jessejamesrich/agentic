@@ -59,8 +59,7 @@ describe("the wait between attempts", () => {
 	it("adds up to the span maxAttempts buys", () => {
 		expect(retrySpanMs({ delayMs: 200 }, 3)).toBe(600);
 		expect(retrySpanMs({ delayMs: 2000 }, 6)).toBe(62_000);
-		// With maxDelayMs the same six attempts span 2 + 4 + 8 + 8 + 8 seconds,
-		// and without it 2 + 4 + 8 + 16 + 32.
+		// With maxDelayMs six attempts span 2 + 4 + 8 + 8 + 8 seconds, without it 2 + 4 + 8 + 16 + 32.
 		expect(retrySpanMs({ delayMs: 2000, maxDelayMs: 8000 }, 6)).toBe(30_000);
 	});
 

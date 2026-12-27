@@ -74,7 +74,7 @@ const isUpdate = (statement: StatementType): boolean =>
 const isRefused = (statement: StatementType): boolean =>
 	statement.result.startsWith("0 rows, ");
 
-/** A ledger that logs the statement it would run and keeps the row in a map. */
+// A ledger that logs the statement it would run and keeps the row in a map.
 const createSqlLedger = (log: StatementType[]) => {
 	const rows = new Map<string, RunType>();
 

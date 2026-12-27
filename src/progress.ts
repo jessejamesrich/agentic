@@ -21,15 +21,12 @@ import type { GraphType } from "./graph.js";
 import type { RunType, StepType, WorkflowType } from "./types.js";
 
 export type ProgressType = {
-	/** Step runs recorded so far. */
 	done: number;
-	/** Step runs the run is expected to make in all, as far as can be told now. */
 	expected: number;
-	/** The step keys the run is waiting on now. */
 	waitingOn: string[];
 };
 
-/** Where a step leads without a loop's `back`, and without the branch a fan starts. */
+// Where a step leads without a loop's `back`, and without the branch a fan starts.
 const ahead = (step: StepType): string[] => {
 	const onError = step.onError === undefined ? [] : [step.onError];
 	if (step.flow.kind === "fan") return [step.flow.join, ...onError];
@@ -37,7 +34,7 @@ const ahead = (step: StepType): string[] => {
 	return stepTargets(step);
 };
 
-/** The most step runs still to make from a step to an end, the step itself included. */
+// The most step runs still to make from a step to an end, the step itself included.
 const longestFrom = (
 	graph: GraphType,
 	stepName: string,
@@ -59,7 +56,7 @@ const longestFrom = (
 	return length;
 };
 
-/** How far along a run is: what is done, what is expected, and what it is waiting on. */
+// How far along a run is: what is done, what is expected, and what it is waiting on.
 export const progressOf = (
 	workflow: WorkflowType,
 	run: RunType,

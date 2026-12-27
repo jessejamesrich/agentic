@@ -32,7 +32,7 @@ const scheduling = (onFailure: "failRun" | "collect") =>
 		],
 	});
 
-/** Each send lands its own hours after the one before it. */
+// Each send lands its own hours after the one before it.
 const placing = (context: {
 	step: string;
 	branch: {

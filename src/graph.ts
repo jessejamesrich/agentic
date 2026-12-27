@@ -13,6 +13,11 @@
  * whole body, and a fan met on the way brings every step inside it. A choice
  * may leave the loop, and what lies that way is not in the body.
  *
+ * A step out of attempts runs its own `onError`, or the workflow's when it is
+ * outside every fan. A failure in a branch ends a branch of the nearest fan
+ * whose `onFailure` is `collect`; when none collects it, the workflow's
+ * `onError` runs, unless that error step leads to the branch.
+ *
  * `defineWorkflow` uses these to refuse a graph the engine cannot walk, and
  * the runner uses them to place each step in its fans and its loops.
  */
@@ -24,7 +29,7 @@ import type {
 	WorkflowType,
 } from "./types.js";
 
-/** Every step a flow can lead to. */
+// Every step a flow can lead to.
 export const flowTargets = (flow: FlowType): string[] => {
 	switch (flow.kind) {
 		case "end":
@@ -41,19 +46,19 @@ export const flowTargets = (flow: FlowType): string[] => {
 	}
 };
 
-/** Every step a step can lead to: by its flow, and by `onError`. */
+// Every step a step can lead to: by its flow, and by `onError`.
 export const stepTargets = (step: StepType): string[] => [
 	...flowTargets(step.flow),
 	...(step.onError === undefined ? [] : [step.onError]),
 ];
 
-/** Where a step leads without going back: a loop's `back` is left out. */
+// Where a step leads without going back: a loop's `back` is left out.
 const forwardTargets = (step: StepType): string[] => [
 	...(step.flow.kind === "loop" ? [step.flow.exit] : flowTargets(step.flow)),
 	...(step.onError === undefined ? [] : [step.onError]),
 ];
 
-/** The list a fan step's output holds: the output itself, or the key the fan names in `over`. */
+// The list a fan step's output holds: the output itself, or the key the fan names in `over`.
 export const fanItems = (
 	fan: StepType,
 	output: JsonValueType,
@@ -86,19 +91,19 @@ const reachable = (
 	return seen;
 };
 
-/** Every step reachable from a step, itself included, by any flow. */
+// Every step reachable from a step, itself included, by any flow.
 export const reachableFrom = (
 	steps: readonly StepType[],
 	start: string,
 ): Set<string> => reachable(steps, start, stepTargets);
 
-/** Every step reachable from a step, itself included, without a loop's `back`. */
+// Every step reachable from a step, itself included, without a loop's `back`.
 export const forwardFrom = (
 	steps: readonly StepType[],
 	start: string,
 ): Set<string> => reachable(steps, start, forwardTargets);
 
-/** The steps that can come round to themselves without a loop's `back`. */
+// The steps that can come round to themselves without a loop's `back`.
 export const uncountedCycles = (steps: readonly StepType[]): string[] =>
 	steps
 		.filter((step) =>
@@ -108,7 +113,7 @@ export const uncountedCycles = (steps: readonly StepType[]): string[] =>
 		)
 		.map((step) => step.name);
 
-/** The steps one branch of a fan walks. */
+// The steps one branch of a fan walks.
 export const branchSteps = (
 	steps: readonly StepType[],
 	fanName: string,
@@ -127,7 +132,7 @@ export const branchSteps = (
 	];
 };
 
-/** Every step inside a fan: its branch steps, and those of the fans among them. */
+// Every step inside a fan: its branch steps, and those of the fans among them.
 export const stepsInside = (
 	steps: readonly StepType[],
 	fanName: string,
@@ -141,7 +146,7 @@ export const stepsInside = (
 	];
 };
 
-/** The steps a loop repeats on each pass, the loop step included. */
+// The steps a loop repeats on each pass, the loop step included.
 export const loopBodySteps = (
 	steps: readonly StepType[],
 	loopName: string,
@@ -174,31 +179,20 @@ export const loopBodySteps = (
 	return [...new Set([...body, ...fanned])];
 };
 
-/** A workflow with the questions the runner asks of it answered once. */
+// A workflow with the questions the runner asks of it answered once.
 export type GraphType = {
 	workflow: WorkflowType;
 	stepNamed: (name: string) => StepType | undefined;
-	/** The fan whose branch holds this step, when one does. */
 	fanOf: (stepName: string) => StepType | undefined;
-	/** How many fans a step sits inside, which is the length of its path. */
 	depthOf: (stepName: string) => number;
-	/** The loops whose pass a step's record is keyed by, itself included when it is a loop. */
 	loopsCounting: (stepName: string) => readonly string[];
-	/** The loops counting a step that keep only their latest pass, across whose passes its record is replaced. */
 	loopsKeepingLatest: (stepName: string) => readonly string[];
-	/** The steps a loop repeats, without the loop step itself. */
 	loopBody: (loopName: string) => ReadonlySet<string>;
-	/** The fan step that started branches at this step, when one did. */
 	fanStartingAt: (stepName: string) => StepType | undefined;
-	/** The fan step this step is the join of, when it is one. */
 	fanJoinedAt: (stepName: string) => StepType | undefined;
-	/** The step to run when this one is out of attempts: its own `onError`, or the workflow's for a step outside every fan. */
 	errorStepOf: (stepName: string) => string | undefined;
-	/** The nearest fan around a step whose `onFailure` is `collect`, which a failure in the step's branch ends a branch of. */
 	catchingFanOf: (stepName: string) => StepType | undefined;
-	/** The fan around a step that no fan is around. */
 	outermostFanOf: (stepName: string) => StepType | undefined;
-	/** The workflow's `onError`, for a failure in a step's branch that no fan collects, unless the error step leads to that branch. */
 	branchErrorStepOf: (stepName: string) => string | undefined;
 };
 

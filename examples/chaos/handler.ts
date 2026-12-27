@@ -23,12 +23,12 @@ import { stepOf } from "./scenarios";
 import type { JsonValueType, StepContextType } from "../../src";
 import type { DrawType, ScenarioType } from "./scenarios";
 
-/** Thrown by a step the scenario makes fail on every attempt. */
+// Thrown by a step the scenario makes fail on every attempt.
 export class PersistentStepError extends Error {
 	override name = "PersistentStepError";
 }
 
-/** Thrown by a step that fails on one attempt and works on a later one. */
+// Thrown by a step that fails on one attempt and works on a later one.
 export class TransientStepError extends Error {
 	override name = "TransientStepError";
 }
@@ -77,7 +77,7 @@ const branchChain = (context: StepContextType): JsonValueType[] => {
 	return chain;
 };
 
-/** Answers the handler for one scenario and one seed. */
+// Answers the handler for one scenario and one seed.
 export const createHandler =
 	(scenario: ScenarioType, seed: number) =>
 	(context: StepContextType): JsonValueType => {

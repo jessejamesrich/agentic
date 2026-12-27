@@ -54,7 +54,7 @@ const heading = (line: string): void =>
 const sleep = (ms: number): Promise<void> =>
 	new Promise((resolve) => setTimeout(resolve, ms));
 
-/** How long each part takes, so the kill lands after the first and before the rest. */
+// How long each part takes, so the kill lands after the first and before the rest.
 const partMs = [500, 1500, 3000];
 
 const workflow = defineWorkflow({
@@ -155,7 +155,7 @@ const runOf = (row: RowType): RunType => ({
 	updatedAt: row.updated_at.toISOString(),
 });
 
-/** The whole ledger. `saveRun` updates only the revision it was given, and answers whether a row matched. */
+// The whole ledger. `saveRun` updates only the revision it was given, and answers whether a row matched.
 const createPostgresLedger = (
 	pool: Pool,
 ): Pick<RunnerOptionsType, "loadRun" | "saveRun" | "createRun"> => ({
@@ -237,7 +237,7 @@ const enqueueOn =
 
 const startLine = (stepKey: string): string => `STEP start ${stepKey}`;
 
-/** Does one step's work, printing a line when it starts and when it is done. */
+// Does one step's work, printing a line when it starts and when it is done.
 const runStep = async (context: StepContextType): Promise<JsonValueType> => {
 	say(startLine(context.key));
 	let output: JsonValueType = { finished: true };
@@ -255,7 +255,7 @@ const runStep = async (context: StepContextType): Promise<JsonValueType> => {
 	return output;
 };
 
-/** A worker process. It knows the workflow, and nothing about a run until a job names one. */
+// A worker process. It knows the workflow, and nothing about a run until a job names one.
 const work = async (redisUrl: string, databaseUrl: string): Promise<void> => {
 	const pool = new Pool({ connectionString: databaseUrl, max: 3 });
 	const connection = new IORedis(redisUrl, { maxRetriesPerRequest: null });

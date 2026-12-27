@@ -28,7 +28,7 @@ const chainOf = (last: Partial<StepType>, first: Partial<StepType> = {}) =>
 		],
 	});
 
-/** Runs a workflow to its end and answers the run and every attempt, as `write:0`. */
+// Runs a workflow to its end and answers the run and every attempt, as `write:0`.
 const drive = async (
 	workflow: WorkflowType,
 	runStep: HandlerType,
