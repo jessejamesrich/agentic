@@ -31,7 +31,7 @@ const workflow = defineWorkflow({
 	],
 });
 
-/** Does the work of every step, routed on the step's name. */
+// Does the work of every step, routed on the step's name.
 const runStep = async (context: StepContextType): Promise<JsonValueType> => {
 	if (context.step === "listNames") return ["Ada", "Grace", "Katherine"];
 	if (context.step === "greet")

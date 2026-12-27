@@ -7,7 +7,15 @@
  * deliveries out of order, some delivered twice, some stalled, some crashed
  * before or after a write. The options turn one kind of trouble up or down, or
  * add an operation a consumer makes on a run: a release, a cancel, a deadline
- * and a resume.
+ * and a resume. Unset, the odds are 0.08 for a duplicate enqueue, 0.04 for a
+ * crash at a write or an enqueue, 0.03 for a stall and 0.05 for an overlap,
+ * with 4 deliveries started together and 64 write attempts.
+ *
+ * `compare` is `all` unless set, and compares everything. `status` compares
+ * the status, and the records and child runs of steps outside every fan or in
+ * a branch both runs hold. `subset` lets the chaotic run hold fewer records,
+ * as a cancelled run does. `steered` compares nothing, since where a message
+ * lands depends on timing, and holds the run to what `steer.ts` says is owed.
  */
 
 import {
@@ -33,49 +41,33 @@ import {
 
 import type { StepType, WorkflowType } from "../../src";
 
-/** Answers a number from 0 up to `below`, the same for the same step and salt. */
+// Answers a number from 0 up to `below`, the same for the same step and salt.
 export type DrawType = (salt: string, below: number) => number;
 
+// fail maps a step name to n: one time in n the step fails on every attempt.
 export type ScenarioType = {
 	name: string;
 	workflow: WorkflowType;
-	/** The workflows the run's steps start child runs of. */
 	children?: WorkflowType[];
-	/** Steps that fail on every attempt, by name, each one time in this many. */
 	fail?: Record<string, number>;
-	/** Steps that ask to hold, half the time. */
 	hold?: string[];
-	/** How many items a fan step returns, or null to leave it to the seed. */
 	size?: (stepName: string, draw: DrawType) => number | null;
-	/** Cancels the run at a delivery picked by the seed. */
 	cancel?: boolean;
-	/** Gives the run a deadline, passes it mid-run, then resumes the run. */
 	deadline?: boolean;
-	/** Crashes inside `start` three times in ten, and recovers with `requeue`. */
 	startCrash?: boolean;
-	/** Crashes inside `release`, and recovers with `requeue`. */
 	releaseCrash?: boolean;
-	/** The runner's `maxWriteAttempts`. Defaults to 64. */
 	maxWriteAttempts?: number;
-	/** The most deliveries started together. Defaults to 4. */
 	batch?: number;
-	/** The odds an enqueue puts its job on the queue twice. Defaults to 0.08. */
 	duplicates?: number;
-	/** The odds of a crash at each write and each enqueue. Defaults to 0.04. */
 	crashes?: number;
-	/** The odds a handler stalls while the queue carries on. Defaults to 0.03. */
 	stalls?: number;
-	/** The odds a delivery waits in its handler while a second delivery of its job finishes. Defaults to 0.05. */
 	overlaps?: number;
-	/** How many messages are sent to a steerable run, each at a delivery the seed picks. */
 	signals?: number;
-	/** Never calls `release` twice at once for one hold. */
 	oneReleaseAtATime?: boolean;
-	/** `all` compares everything. `status` compares the status, the records and child runs of steps outside every fan, and those in a branch that both runs hold. `subset` allows the chaotic run to hold fewer records, as a cancelled run does. `steered` compares nothing, since where a message lands depends on timing, and holds the run to what `steer.ts` says is owed for its messages instead. */
 	compare?: "all" | "status" | "subset" | "steered";
 };
 
-/** A step of the scenario's workflow or of one its steps start runs of. */
+// A step of the scenario's workflow or of one its steps start runs of.
 export const stepOf = (
 	scenario: ScenarioType,
 	stepName: string,

@@ -49,7 +49,7 @@ const filling = defineWorkflow({
 	],
 });
 
-/** Starts a run and drains it, and answers the run with what the harness saw. */
+// Starts a run and drains it, and answers the run with what the harness saw.
 const drive = async (workflow: WorkflowType, runStep: HandlerType) => {
 	const harness = createHarness(workflow, runStep);
 	await harness.runner.start({ runId: "run", input: {} });
@@ -59,7 +59,7 @@ const drive = async (workflow: WorkflowType, runStep: HandlerType) => {
 
 const sections = ["hero", "pricing", "faq"];
 
-/** `pricing` fails its check once, so only that branch goes through `refill`. */
+// `pricing` fails its check once, so only that branch goes through `refill`.
 const fillStep = async (context: StepContextType): Promise<JsonValueType> => {
 	if (context.step === "plan") return sections;
 	if (context.step === "fill")

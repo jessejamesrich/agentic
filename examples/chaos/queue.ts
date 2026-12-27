@@ -46,7 +46,7 @@ import type { StateType } from "./state";
 
 const transientOdds = 0.08;
 
-/** Yields a random number of times, so concurrent deliveries interleave differently on every seed. */
+// Yields a random number of times, so concurrent deliveries interleave differently on every seed.
 const pause = async (state: StateType): Promise<void> => {
 	if (!state.chaotic) return;
 	const turns = Math.floor(state.random() * 3);
@@ -66,7 +66,7 @@ const maybeCrash = (state: StateType, where: string, odds: number): void => {
 	throw new CrashError(where);
 };
 
-/** Waits at the job's gate, when a second delivery of the job is about to run. */
+// Waits at the job's gate, when a second delivery of the job is about to run.
 const waitAtGate = async (
 	state: StateType,
 	context: StepContextType,
@@ -80,18 +80,19 @@ const waitAtGate = async (
 	await gate.opened;
 };
 
-/** Stalls until the queue has made some more deliveries, or has nothing else to do. */
+// Stalls until the queue has made some more deliveries, or has nothing else to do.
 const maybeStall = async (state: StateType): Promise<void> => {
 	const odds = state.scenario.stalls ?? 0.03;
 	if (!state.chaotic || !state.draining || state.random() >= odds) return;
 	const untilDelivery = state.deliveries + 1 + Math.floor(state.random() * 40);
 	state.stalls += 1;
-	await new Promise<void>((resume) => {
-		state.stalled.push({ untilDelivery, resume });
+	await new Promise<void>((resolve) => {
+		state.stalled.push({ untilDelivery, resume: resolve });
 		state.stallSignal();
 	});
 };
 
+// The steer fails as a handler does, never on the last attempt, and answers from the messages alone.
 export const runnerOptions = (
 	state: StateType,
 	handler: (context: StepContextType) => JsonValueType,
@@ -136,7 +137,6 @@ export const runnerOptions = (
 			throw new TransientStepError(`${context.key} fails this once`);
 		return handler(context);
 	},
-	// Fails as a handler does, never on the last attempt, and answers from the messages alone.
 	...(state.scenario.workflow.steerable === true
 		? {
 				steer: async (context) => {
@@ -162,7 +162,7 @@ export const runnerOptions = (
 	maxWriteAttempts: state.scenario.maxWriteAttempts ?? 64,
 });
 
-/** Hands one job to the runner, and puts it back on the queue when that throws. */
+// Hands one job to the runner, and puts it back on the queue when that throws.
 const deliverOnce = async (
 	state: StateType,
 	runner: RunnerType,
@@ -187,7 +187,7 @@ const deliverOnce = async (
 	}
 };
 
-/** Delivers a job, sometimes holding it inside its handler while a second delivery of the same job finishes. */
+// Delivers a job, sometimes holding it inside its handler while a second delivery of the same job finishes.
 export const deliver = async (
 	state: StateType,
 	runner: RunnerType,
@@ -246,7 +246,7 @@ const takeBatch = (state: StateType): DispatchType[] => {
 	return batch;
 };
 
-/** Cancels the run as a caller that tries again when `cancel` crashes. */
+// Cancels the run as a caller that tries again when `cancel` crashes.
 const cancelRun = async (
 	state: StateType,
 	runner: RunnerType,
@@ -266,7 +266,7 @@ const cancelRun = async (
 		state.cancelLanded = true;
 };
 
-/** Sends a message as a caller that tries again when `signal` crashes, noting whether the run holds it. */
+// Sends a message as a caller that tries again when `signal` crashes, noting whether the run holds it.
 const sendSignal = async (
 	state: StateType,
 	runner: RunnerType,
@@ -305,7 +305,7 @@ const cancelIsDue = (state: StateType): boolean =>
 	state.cancelAtDelivery >= 0 &&
 	state.deliveries >= state.cancelAtDelivery;
 
-/** Starts a random batch of deliveries together, and moves on when they finish or one stalls. */
+// Starts a random batch of deliveries together, and moves on when they finish or one stalls.
 const deliverBatch = async (
 	state: StateType,
 	runner: RunnerType,
@@ -331,7 +331,7 @@ const deliverBatch = async (
 	await Promise.race([Promise.all(work), stalled]);
 };
 
-/** Delivers until the queue is empty and nothing is in flight. */
+// Delivers until the queue is empty and nothing is in flight.
 export const drain = async (
 	state: StateType,
 	runner: RunnerType,

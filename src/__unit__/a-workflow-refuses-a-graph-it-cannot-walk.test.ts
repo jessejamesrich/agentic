@@ -20,7 +20,7 @@ const workflow = (steps: StepType[], initialStep = "one"): WorkflowType => ({
 	steps,
 });
 
-/** What `defineWorkflow` says about a graph, or `accepted`. */
+// What `defineWorkflow` says about a graph, or `accepted`.
 const refusal = (steps: StepType[], initialStep: string): string => {
 	try {
 		defineWorkflow(workflow(steps, initialStep));

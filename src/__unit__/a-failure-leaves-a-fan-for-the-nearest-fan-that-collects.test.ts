@@ -28,7 +28,7 @@ const fanTo = (
 	...(inOrder ? { inOrder } : {}),
 });
 
-/** For each section, write its options, then pick one. Sections collect; options fail their section. */
+// For each section, write its options, then pick one. Sections collect; options fail their section.
 const sectionsWith = (
 	sectionsFail: FanFailureType,
 	optionsFail: FanFailureType,
@@ -48,7 +48,7 @@ const sectionsWith = (
 		],
 	});
 
-/** Three sections of two options each, where the second section's first option throws. */
+// Three sections of two options each, where the second section's first option throws.
 const handler: HandlerType = (context): JsonValueType => {
 	if (context.step === "plan") return ["hero", "pricing", "faq"];
 	if (context.step === "brief") return ["a", "b"];

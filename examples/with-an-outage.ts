@@ -55,7 +55,7 @@ const sleep = (ms: number): Promise<void> =>
 
 const seconds = (ms: number): string => (ms / 1000).toFixed(0);
 
-/** Stands in for a remote service: every call throws until `backAt`. */
+// Stands in for a remote service: every call throws until `backAt`.
 const createService = (backAt: number) => ({
 	fetch: async (): Promise<string> => {
 		await sleep(20);
@@ -144,7 +144,7 @@ const main = async (): Promise<void> => {
 
 	const ledger = createLedger();
 
-	/** Runs the workflow once, with `maxAttempts` for every step, and waits for it to finish. */
+	// Runs the workflow once, with `maxAttempts` for every step, and waits for it to finish.
 	const runWith = async (
 		runId: string,
 		maxAttempts: number,

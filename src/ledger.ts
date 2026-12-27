@@ -24,7 +24,6 @@ export const createLedger = (): LedgerType => {
 			const run = runs.get(runId);
 			return run ? structuredClone(run) : null;
 		},
-		// Refuses a stale revision. The next one comes from the stored run.
 		saveRun: async (run, expectedRevision) => {
 			const stored = runs.get(run.id);
 			if (!stored || stored.revision !== expectedRevision) return false;
@@ -34,7 +33,6 @@ export const createLedger = (): LedgerType => {
 			);
 			return true;
 		},
-		// Refuses an id that already has a run.
 		createRun: async (run) => {
 			if (runs.has(run.id))
 				throw new RunExistsError(`run ${run.id} already exists`);

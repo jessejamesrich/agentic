@@ -52,32 +52,30 @@ import type {
 	StepType,
 } from "./types.js";
 
-/** A run to save, the jobs to enqueue once it is saved, and the events to emit. */
+// A run to save, the jobs to enqueue once it is saved, and the events to emit.
 export type WriteType = {
 	run: RunType;
 	dispatches: DispatchType[];
 	events?: RunEventType[];
 };
 
-/** A step that has finished its work and is ready to be recorded. */
+// A finished step ready to be recorded; replacesOn lists its loops keeping only their latest pass.
 export type FinishedStepType = {
 	step: StepType;
 	stepKey: string;
 	pass: string;
 	attempt: number;
 	output: JsonValueType;
-	/** The step a `choice` picked, or null. */
 	chosen: string | null;
 	at: string;
-	/** The loops counting the step that keep only their latest pass: its record replaces the one an earlier pass of them wrote. */
 	replacesOn?: readonly string[];
 };
 
-/** The job that wakes the step waiting on a run that is over, when another run started it. */
+// The job that wakes the step waiting on a run that is over, when another run started it.
 const parentDispatch = (run: RunType): DispatchType[] =>
 	run.parent ? [{ ...run.parent }] : [];
 
-/** The job that wakes a parent's waiting step again, for a run that is over, so a redelivery can replace a lost one. */
+// The job that wakes a parent's waiting step again, for a run that is over, so a redelivery can replace a lost one.
 export const parentWake = (run: RunType): DispatchType[] =>
 	finishedStatuses.includes(run.status) && run.failure?.recoverable !== true
 		? parentDispatch(run)
@@ -86,7 +84,7 @@ export const parentWake = (run: RunType): DispatchType[] =>
 const canRecord = (run: RunType, recordKey: string): boolean =>
 	run.status === "running" && run.records[recordKey] === undefined;
 
-/** The records an earlier pass of the step wrote that this one replaces, in a loop that keeps only its latest pass. */
+// The records an earlier pass of the step wrote that this one replaces, in a loop that keeps only its latest pass.
 const replacedBy = (run: RunType, finished: FinishedStepType): string[] =>
 	(finished.replacesOn ?? []).length === 0
 		? []
@@ -100,11 +98,7 @@ const replacedBy = (run: RunType, finished: FinishedStepType): string[] =>
 					),
 			);
 
-/**
- * Writes a finished step's record. In a loop that keeps only its latest pass
- * it replaces the step's record from the pass before, with the tries and the
- * child run noted under that record, and counts the passes the step has run.
- */
+// Writes a step's record, in a latest-only loop replacing the last pass's with its tries and child.
 const withRecord = (run: RunType, finished: FinishedStepType): RunType => {
 	const replaced = replacedBy(run, finished);
 	const records = { ...run.records };
@@ -127,7 +121,7 @@ const withRecord = (run: RunType, finished: FinishedStepType): RunType => {
 	return { ...run, updatedAt: finished.at, records, internal };
 };
 
-/** Writes the steps a recorded step dispatched into its record. */
+// Writes the steps a recorded step dispatched into its record.
 const withDispatched = (
 	run: RunType,
 	recordKey: string,
@@ -156,7 +150,7 @@ const withDispatched = (
 	};
 };
 
-/** Counts a fan's branches in `internal` and answers the step keys to start: one per item, or the join for none. */
+// Counts a fan's branches in `internal` and answers the step keys to start: one per item, or the join for none.
 const startFan = (
 	internal: JsonObjectType,
 	fan: StepType,
@@ -174,7 +168,7 @@ const startFan = (
 	return items.map((_item, index) => stepKeyAt(branch, [...path, index]));
 };
 
-/** Asks the queue to hold a write's dispatches for a while, when a wait is given. */
+// Asks the queue to hold a write's dispatches for a while, when a wait is given.
 const afterWait = (write: WriteType, waitMs: number | undefined): WriteType =>
 	waitMs === undefined
 		? write
@@ -186,7 +180,7 @@ const afterWait = (write: WriteType, waitMs: number | undefined): WriteType =>
 				})),
 			};
 
-/** Moves a run on from a recorded step that is outside every fan. */
+// Moves a run on from a recorded step that is outside every fan.
 const moveOn = (
 	graph: GraphType,
 	recorded: RunType,
@@ -236,7 +230,7 @@ const moveOn = (
 	);
 };
 
-/** Records a finished step outside every fan and moves the run on. */
+// Records a finished step outside every fan and moves the run on.
 export const afterStep = (
 	graph: GraphType,
 	run: RunType,
@@ -246,7 +240,7 @@ export const afterStep = (
 		? moveOn(graph, withRecord(run, finished), finished)
 		: null;
 
-/** Records a finished step outside every fan and moves the run to a step its flow does not name. */
+// Records a finished step outside every fan and moves the run to a step its flow does not name.
 export const afterStepGoingTo = (
 	graph: GraphType,
 	run: RunType,
@@ -259,7 +253,7 @@ export const afterStepGoingTo = (
 	return { run: moved, dispatches: currentDispatch(graph, moved) };
 };
 
-/** Records a finished step and holds the run there, dispatching nothing. */
+// Records a finished step and holds the run there, dispatching nothing.
 export const afterStepThatHolds = (
 	run: RunType,
 	finished: FinishedStepType,
@@ -294,7 +288,7 @@ export const afterStepThatHolds = (
 	};
 };
 
-/** Records a finished step inside a branch and dispatches what follows it in that branch. */
+// Records a finished step inside a branch and dispatches what follows it in that branch.
 export const afterBranchStep = (
 	graph: GraphType,
 	run: RunType,
@@ -327,7 +321,7 @@ export const afterBranchStep = (
 	);
 };
 
-/** Records a step that is out of attempts as failed and runs the step its `onError` names. */
+// Records a step that is out of attempts as failed and runs the step its `onError` names.
 export const afterStepError = (
 	graph: GraphType,
 	run: RunType,
@@ -349,7 +343,7 @@ export const afterStepError = (
 	return { run: moved, dispatches: currentDispatch(graph, moved) };
 };
 
-/** Records a finished step and fails the run, for a step inside a branch whose flow is `fail`. */
+// Records a finished step and fails the run, for a step inside a branch whose flow is `fail`.
 export const afterStepThatFails = (
 	run: RunType,
 	finished: FinishedStepType,
@@ -363,7 +357,7 @@ export const afterStepThatFails = (
 			)
 		: null;
 
-/** Records the end of a branch, and starts the fan's join when it was the last to end. */
+// Records the end of a branch, and starts the fan's join when it was the last to end.
 export const afterBranchEnd = (
 	graph: GraphType,
 	run: RunType,
@@ -414,7 +408,7 @@ export const afterBranchEnd = (
 	);
 };
 
-/** Records a failed step in a branch and ends the branch of the nearest fan around it that collects. */
+// Records a failed step in a branch and ends the branch of the nearest fan around it that collects.
 export const afterBranchFailure = (
 	graph: GraphType,
 	run: RunType,
@@ -472,7 +466,7 @@ export const afterBranchFailure = (
 	};
 };
 
-/** Records a failed step in a branch that no fan collects and moves the run out of its fans to the workflow's error step. */
+// Records a failed step in a branch that no fan collects and moves the run out of its fans to the workflow's error step.
 export const afterBranchFailureToError = (
 	graph: GraphType,
 	run: RunType,
@@ -503,7 +497,7 @@ export const afterBranchFailureToError = (
 	return { run: moved, dispatches: currentDispatch(graph, moved) };
 };
 
-/** Notes the child run a step has asked for, so a redelivery finds it and does not ask again. */
+// Notes the child run a step has asked for, so a redelivery finds it and does not ask again.
 export const afterChildAsked = (
 	run: RunType,
 	recordKey: string,
@@ -521,7 +515,7 @@ export const afterChildAsked = (
 			}
 		: null;
 
-/** Counts a step's child run that failed as a failed attempt, and forgets it, so the next attempt starts another. */
+// Counts a step's child run that failed as a failed attempt, and forgets it, so the next attempt starts another.
 export const afterChildFailed = (
 	run: RunType,
 	recordKey: string,
@@ -544,7 +538,7 @@ export const afterChildFailed = (
 	return { run: { ...run, updatedAt: at, internal }, dispatches: [] };
 };
 
-/** Counts one failed attempt of a step that will be tried again. */
+// Counts one failed attempt of a step that will be tried again.
 export const afterFailedAttempt = (
 	run: RunType,
 	recordKey: string,
@@ -565,7 +559,7 @@ export const afterFailedAttempt = (
 			}
 		: null;
 
-/** Fails a run that has not already finished. */
+// Fails a run that has not already finished.
 export const failed = (
 	run: RunType,
 	failure: { stepKey: string; reason: string; recoverable: boolean },
@@ -591,7 +585,7 @@ export const failed = (
 				],
 			};
 
-/** Cancels a run that has not already finished. */
+// Cancels a run that has not already finished.
 export const cancelled = (
 	run: RunType,
 	reason: string,
@@ -623,7 +617,7 @@ export const cancelled = (
 				],
 			};
 
-/** Moves a held run on from the step that held, writing the decision on that step's record. */
+// Moves a held run on from the step that held, writing the decision on that step's record.
 export const released = (
 	graph: GraphType,
 	run: RunType,
@@ -672,7 +666,7 @@ export const released = (
 	};
 };
 
-/** Puts a recoverable failed run back to work, dropping a deadline that has passed. */
+// Puts a recoverable failed run back to work, dropping a deadline that has passed.
 export const resumed = (
 	graph: GraphType,
 	run: RunType,

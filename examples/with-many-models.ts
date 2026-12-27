@@ -33,7 +33,7 @@ import type {
 
 const queueName = "agentic-example-models";
 
-/** The API version the preview models below are served on. */
+// The API version the preview models below are served on.
 const apiVersion = process.env["AGENTIC_API_VERSION"] ?? "v1beta";
 
 const proModel = "gemini-3.1-pro-preview";
@@ -118,7 +118,7 @@ const fieldOf = (output: JsonValueType | undefined, name: string): string => {
 	return typeof value === "string" ? value : "";
 };
 
-/** Every `look` answer among some outputs, in the order of their keys. */
+// Every `look` answer among some outputs, in the order of their keys.
 const answersOf = (outputs: Record<string, JsonValueType>): AnswerType[] =>
 	Object.keys(outputs)
 		.filter((recordKey) => recordKey.startsWith("look#"))
@@ -129,7 +129,7 @@ const answersOf = (outputs: Record<string, JsonValueType>): AnswerType[] =>
 		}))
 		.filter((one) => one.about && one.answer);
 
-/** The verdict of the latest `stitch` pass among some outputs, or an empty string. */
+// The verdict of the latest `stitch` pass among some outputs, or an empty string.
 const lastVerdictOf = (outputs: Record<string, JsonValueType>): string => {
 	const recordKey = Object.keys(outputs)
 		.filter((one) => one.startsWith("stitch@"))

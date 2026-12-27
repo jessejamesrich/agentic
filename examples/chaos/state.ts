@@ -17,18 +17,14 @@ import type { ScenarioType } from "./scenarios";
 import type { SentType, SignalType } from "./steer";
 import type { WatchedStoreType } from "./store";
 
+// hold, counters and children are JSON with keys and child runs sorted, compared as strings.
 export type OutcomeType = {
 	status: string;
 	currentStep: string;
-	/** The run's `hold` when it stopped, as JSON. */
 	hold: string;
-	/** Every hold the run went through, in order. */
 	holds: string[];
-	/** Each record's output, by record key. */
 	records: Record<string, JsonValueType>;
-	/** The loop and fan counters in `run.internal`, as JSON with sorted keys. */
 	counters: string;
-	/** Each child run's status and failure, as JSON sorted by run id. */
 	children: string;
 	failure: string;
 	faults: string[];
@@ -38,13 +34,12 @@ export type OutcomeType = {
 	stalls: number;
 	overlaps: number;
 	writeGiveUps: number;
-	/** Messages sent, read, and read with an answer that did more than carry on. */
 	messagesSent: number;
 	messagesRead: number;
 	steered: number;
 };
 
-/** Thrown where a process would have died. */
+// Thrown where a process would have died.
 export class CrashError extends Error {
 	override name = "CrashError";
 }
@@ -59,19 +54,17 @@ export type GateType = {
 
 type StalledType = { untilDelivery: number; resume: () => void };
 
+// gates holds jobs whose next handler call waits for a second delivery; signals is soonest first.
 export type StateType = {
 	scenario: ScenarioType;
 	random: () => number;
 	chaotic: boolean;
 	store: WatchedStoreType;
 	queue: DispatchType[];
-	/** Every job ever enqueued, by job id. */
 	enqueued: Map<string, DispatchType>;
 	inFlight: Set<Promise<void>>;
 	stalled: StalledType[];
-	/** A gate for each job whose next handler call waits for a second delivery. */
 	gates: Map<string, GateType>;
-	/** Tells the queue that a handler has just stalled. */
 	stallSignal: () => void;
 	crashing: boolean;
 	starting: boolean;
@@ -81,7 +74,6 @@ export type StateType = {
 	cancelAtDelivery: number;
 	cancelRequested: boolean;
 	cancelLanded: boolean;
-	/** The messages still to send, soonest first. */
 	signals: SignalType[];
 	sent: SentType[];
 	deadlinePassesAtDelivery: number;

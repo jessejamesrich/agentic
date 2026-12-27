@@ -19,7 +19,7 @@ type LedgerFunctionsType = Pick<
 	"loadRun" | "saveRun" | "createRun"
 >;
 
-/** A value with every object's keys sorted, as Postgres gives back jsonb. */
+// A value with every object's keys sorted, as Postgres gives back jsonb.
 const sortedKeys = (value: unknown): unknown => {
 	if (Array.isArray(value)) return value.map(sortedKeys);
 	if (value === null || typeof value !== "object") return value;
@@ -30,7 +30,7 @@ const sortedKeys = (value: unknown): unknown => {
 	);
 };
 
-/** A correct ledger, with switches that each break one promise. */
+// A correct ledger, with switches that each break one promise.
 const ledgerWith = (broken: {
 	saveIgnoresRevision?: boolean;
 	createOverwrites?: boolean;

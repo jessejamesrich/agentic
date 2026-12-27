@@ -53,7 +53,7 @@ const undeclaredTargets = (steps: readonly StepType[]): string[] => {
 	];
 };
 
-/** Whether `earlier` can have run by the time `later` does, leaving a branch by its fan's join. */
+// Whether `earlier` can have run by the time `later` does, leaving a branch by its fan's join.
 const canRunBefore = (
 	steps: readonly StepType[],
 	earlier: string,
@@ -269,7 +269,7 @@ const stepFaults = ({ steps, onError }: WorkflowType): string[] => {
 	return faults;
 };
 
-/** Returns the workflow, or throws naming every fault in its graph at once. */
+// Returns the workflow, or throws naming every fault in its graph at once.
 export const defineWorkflow = (workflow: WorkflowType): WorkflowType => {
 	const faults = [
 		...nameFaults(workflow),
@@ -284,7 +284,7 @@ export const defineWorkflow = (workflow: WorkflowType): WorkflowType => {
 	return workflow;
 };
 
-/** The declared step with this name. Throws when the workflow has none. */
+// The declared step with this name. Throws when the workflow has none.
 export const stepOf = (workflow: WorkflowType, name: string): StepType => {
 	const step = workflow.steps.find((candidate) => candidate.name === name);
 	if (!step)

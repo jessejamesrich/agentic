@@ -41,7 +41,7 @@ import type {
 import type { ScenarioType } from "./scenarios";
 import type { OutcomeType, StateType } from "./state";
 
-/** Starts the run as a caller that tries again when `start` throws. */
+// Starts the run as a caller that tries again when `start` throws.
 const startRun = async (
 	state: StateType,
 	runner: RunnerType,
@@ -69,7 +69,7 @@ const startRun = async (
 	}
 };
 
-/** Releases the run as a caller that tries again when `release` crashes. */
+// Releases the run as a caller that tries again when `release` crashes.
 const release = async (
 	state: StateType,
 	runner: RunnerType,
@@ -85,7 +85,7 @@ const release = async (
 	return false;
 };
 
-/** Releases a hold in one of four ways: once, twice at once, twice in a row, or beside two redeliveries of the step that held. */
+// Releases a hold in one of four ways: once, twice at once, twice in a row, or beside two redeliveries of the step that held.
 const releaseSomehow = async (
 	state: StateType,
 	runner: RunnerType,
@@ -113,7 +113,7 @@ const releaseSomehow = async (
 	return { way, answers: [await once()] };
 };
 
-/** Answers a held run, and answers whether the run moved on. */
+// Answers a held run, and answers whether the run moved on.
 const answerHold = async (
 	state: StateType,
 	runner: RunnerType,
@@ -137,7 +137,7 @@ const answerHold = async (
 	return false;
 };
 
-/** Resumes a run that failed on its deadline, as a consumer that first moves the deadline in its own store. */
+// Resumes a run that failed on its deadline, as a consumer that first moves the deadline in its own store.
 const resumeRun = async (
 	state: StateType,
 	runner: RunnerType,
@@ -153,7 +153,7 @@ const resumeRun = async (
 		);
 };
 
-/** Requeues a run that says running with nothing queued, and answers whether that enqueued anything. */
+// Requeues a run that says running with nothing queued, and answers whether that enqueued anything.
 const sweep = async (
 	state: StateType,
 	runner: RunnerType,
@@ -167,7 +167,7 @@ const sweep = async (
 	}
 };
 
-/** Drains the queue, then does what a consumer would for a run that stopped short. Answers whether there is more to do. */
+// Drains the queue, then does what a consumer would for a run that stopped short. Answers whether there is more to do.
 const advance = async (
 	state: StateType,
 	runner: RunnerType,
@@ -193,7 +193,7 @@ const advance = async (
 	return false;
 };
 
-/** Every run in the store as it stands, the run and its children. */
+// Every run in the store as it stands, the run and its children.
 const snapshot = (state: StateType): string =>
 	JSON.stringify(
 		state.store.runIds().map((id) => {
@@ -209,7 +209,7 @@ const snapshot = (state: StateType): string =>
 		}),
 	);
 
-/** Delivers every job the run ever enqueued once more. A finished run must ignore them all. */
+// Delivers every job the run ever enqueued once more. A finished run must ignore them all.
 const redeliverEverything = async (
 	state: StateType,
 	runner: RunnerType,
@@ -238,7 +238,7 @@ const redeliverEverything = async (
 		);
 };
 
-/** Records a fault for a run that did not finish, and answers the run when it did. */
+// Records a fault for a run that did not finish, and answers the run when it did.
 const finishedRun = (state: StateType): RunType | null => {
 	const faults = state.store.faults;
 	const run = state.store.peek(runId);
@@ -269,7 +269,7 @@ const sortedJson = (bag: Record<string, JsonValueType>): string =>
 			.map((key) => [key, bag[key]]),
 	);
 
-/** A child run's keys carry its id, so they sit beside the run's own. */
+// A child run's keys carry its id, so they sit beside the run's own.
 const keyed = (id: string, key: string): string =>
 	id === runId ? key : `${id} ${key}`;
 
@@ -326,7 +326,7 @@ const outcomeOf = (state: StateType): OutcomeType => {
 	};
 };
 
-/** Runs one scenario to the end and answers what it left behind. */
+// Runs one scenario to the end and answers what it left behind.
 export const runScenario = async (
 	scenario: ScenarioType,
 	seed: number,

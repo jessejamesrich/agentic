@@ -18,7 +18,7 @@ import type { ScenarioType } from "./scenarios";
 const shown = (value: unknown, length = 150): string =>
 	JSON.stringify(value).slice(0, length);
 
-/** Whether a record or child run belongs to a step in a branch, whose key carries its branch indexes. */
+// Whether a record or child run belongs to a step in a branch, whose key carries its branch indexes.
 const inBranch = (key: string): boolean => key.includes("#");
 
 const recordDifference = (
@@ -98,7 +98,7 @@ const childDifferences = (
 		);
 };
 
-/** Answers every way the chaotic run differs from the clean one, as sentences. None is a pass. */
+// Answers every way the chaotic run differs from the clean one, as sentences. None is a pass.
 export const compareOutcomes = (
 	scenario: ScenarioType,
 	clean: OutcomeType,

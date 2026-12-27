@@ -34,7 +34,7 @@ const modelName = "gemini-2.5-flash";
 const rhyme =
 	"Baa baa black sheep have you any wool yes sir yes sir three bags full";
 
-/** What is sent to the run, and after which word. */
+// What is sent to the run, and after which word.
 const messages: Record<number, string> = {
 	2: "leave the next word exactly as it is",
 	6: "from now on, make every word about the sea",
@@ -78,7 +78,7 @@ const workflow = defineWorkflow({
 const firstLine = (text: string): string =>
 	(text.split("\n")[0] ?? "").trim().replaceAll(/[^a-zA-Z'-]/g, "");
 
-/** The answer a model gave, read from its first word, with the rest as the reason. */
+// The answer a model gave, read from its first word, with the rest as the reason.
 const answerOf = (text: string): SteerAnswerType => {
 	const [first = "", ...rest] = text.trim().split(/\s+/);
 	const reason = rest.join(" ") || "the model said so";

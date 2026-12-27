@@ -9,7 +9,7 @@
 
 import type { RetryType } from "./types.js";
 
-/** The wait before an attempt: none before the first, then `delayMs` doubling up to `maxDelayMs`. */
+// The wait before an attempt: none before the first, then `delayMs` doubling up to `maxDelayMs`.
 export const retryDelayMs = (retry: RetryType, attempt: number): number => {
 	if (attempt < 1) return 0;
 	const doubled = retry.delayMs * 2 ** (attempt - 1);
@@ -18,7 +18,7 @@ export const retryDelayMs = (retry: RetryType, attempt: number): number => {
 		: Math.min(doubled, retry.maxDelayMs);
 };
 
-/** The longest a step can spend waiting across all of its attempts. */
+// The longest a step can spend waiting across all of its attempts.
 export const retrySpanMs = (retry: RetryType, maxAttempts: number): number => {
 	let total = 0;
 	for (let attempt = 1; attempt < maxAttempts; attempt += 1)

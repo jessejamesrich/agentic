@@ -80,7 +80,7 @@ const workflow = defineWorkflow({
 
 type SpendType = { stepKey: string; tokens: number };
 
-/** The text of each section among some outputs, in the order of their keys. */
+// The text of each section among some outputs, in the order of their keys.
 const textsOf = (outputs: Record<string, JsonValueType>): string[] =>
 	Object.keys(outputs)
 		.sort()

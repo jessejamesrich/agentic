@@ -33,12 +33,12 @@ import type {
 
 export type SignalType = { at: number; id: string; body: string };
 
-/** A message as it was sent, and whether `signal` said the run holds it, or null when every try crashed. */
+// A message as it was sent, and whether `signal` said the run holds it, or null when every try crashed.
 export type SentType = SignalType & { kept: boolean | null };
 
 const bodies = ["stop", "back", "skip", "skip", "carry on", "carry on"];
 
-/** The messages a chaotic run is sent: `count` of them, at deliveries up to a little past where the clean run ended. */
+// The messages a chaotic run is sent: `count` of them, at deliveries up to a little past where the clean run ended.
 export const drawSignals = (
 	random: () => number,
 	count: number,
@@ -50,7 +50,7 @@ export const drawSignals = (
 		body: bodies[Math.floor(random() * bodies.length)] ?? "carry on",
 	})).sort((left, right) => left.at - right.at);
 
-/** What the steer answers for messages read together, before a branch or outside every fan. */
+// What the steer answers for messages read together, before a branch or outside every fan.
 export const steerAnswerOf = (
 	read: readonly JsonValueType[],
 	inFan: boolean,
@@ -86,7 +86,7 @@ const keptFaults = (run: RunType, sent: readonly SentType[]): string[] => {
 	return faults;
 };
 
-/** The messages read before each step, by the step's record key. */
+// The messages read before each step, by the step's record key.
 const readsByBoundary = (run: RunType): Map<string, MessageType[]> => {
 	const reads = new Map<string, MessageType[]>();
 	for (const message of run.messages) {
@@ -100,7 +100,7 @@ const readsByBoundary = (run: RunType): Map<string, MessageType[]> => {
 const same = (left: unknown, right: unknown): boolean =>
 	JSON.stringify(left) === JSON.stringify(right);
 
-/** What a read that did more than carry on must have left on the run. */
+// What a read that did more than carry on must have left on the run.
 const actedFaults = (
 	run: RunType,
 	boundary: string,
@@ -156,7 +156,7 @@ const readFaults = (
 		return [...faults, ...actedFaults(run, boundary, answer)];
 	});
 
-/** Whether a skipped record is a branch after one a stop was read before, in the same fan on the same pass. */
+// Whether a skipped record is a branch after one a stop was read before, in the same fan on the same pass.
 const stoppedBefore = (
 	key: string,
 	reads: Map<string, MessageType[]>,
@@ -174,7 +174,7 @@ const stoppedBefore = (
 		);
 	});
 
-/** Every way a finished steered run breaks what is owed for its messages, as sentences. */
+// Every way a finished steered run breaks what is owed for its messages, as sentences.
 export const steeringFaults = (
 	run: RunType,
 	sent: readonly SentType[],

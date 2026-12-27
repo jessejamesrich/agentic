@@ -27,7 +27,7 @@ import type {
 
 const words = ["baa", "baa", "black", "sheep"];
 
-/** Each word of the rhyme in its own branch, one after another, then a title and a publish. */
+// Each word of the rhyme in its own branch, one after another, then a title and a publish.
 const rhyme = defineWorkflow({
 	name: "rhyme",
 	version: "1",
@@ -59,7 +59,7 @@ const rewriting = (context: StepContextType): JsonValueType => {
 	return { messages: context.messages };
 };
 
-/** A steer that answers from a script keyed by the step it is asked before, and continues elsewhere. */
+// A steer that answers from a script keyed by the step it is asked before, and continues elsewhere.
 const scripted = (answers: Record<string, SteerAnswerType>) => {
 	const asked: SteerContextType[] = [];
 	return {
@@ -71,7 +71,7 @@ const scripted = (answers: Record<string, SteerAnswerType>) => {
 	};
 };
 
-/** Starts the rhyme, runs it to the branch at `index`, and sends `body` before that branch starts. */
+// Starts the rhyme, runs it to the branch at `index`, and sends `body` before that branch starts.
 const sentBefore = async (
 	answers: Record<string, SteerAnswerType>,
 	index: number,
@@ -223,7 +223,7 @@ describe("between the branches of a fan that runs in order", () => {
 });
 
 describe("before a step outside every fan", () => {
-	/** Runs the rhyme up to `title`, sending `body` before it. */
+	// Runs the rhyme up to `title`, sending `body` before it.
 	const beforeTitle = async (answer: SteerAnswerType) => {
 		const steering = scripted({ title: answer });
 		const harness = createHarness(rhyme, rewriting, {
@@ -369,7 +369,7 @@ describe("a message sent again under its id", () => {
 });
 
 describe("a steer that asks a model", () => {
-	/** A ledger whose next save of a run that read a message throws, before or after it lands. */
+	// A ledger whose next save of a run that read a message throws, before or after it lands.
 	const crashingOnRead = (when: "before" | "after") => {
 		const ledger = createLedger();
 		let armed = true;
@@ -456,8 +456,8 @@ describe("a delivery of a steered step", () => {
 
 	it("that races another reads the messages once", async () => {
 		let release = (): void => undefined;
-		const gate = new Promise<void>((done) => {
-			release = done;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
 		});
 		const answered: string[] = [];
 		const { runner, take, run, drain } = createHarness(rhyme, rewriting, {

@@ -46,24 +46,23 @@ import type {
 	StepType,
 } from "./types.js";
 
-/** The step a steer is asked before, and the messages it read. */
+// The step a steer is asked before, and the indexes of the messages it read.
 export type BoundaryType = {
 	step: StepType;
 	stepKey: string;
 	pass: string;
 	attempt: number;
-	/** The indexes of the messages the steer was given. */
 	indices: readonly number[];
 };
 
-const answers: readonly SteerAnswerType["action"][] = [
+const answers = new Set<SteerAnswerType["action"]>([
 	"continue",
 	"skip",
 	"stop",
 	"goto",
-];
+]);
 
-/** Whether a step is one a steerable run is steered before. */
+// Whether a step is one a steerable run is steered before.
 export const isBoundary = (graph: GraphType, step: StepType): boolean => {
 	if (graph.depthOf(step.name) === 0) return true;
 	const fan = graph.fanOf(step.name);
@@ -75,14 +74,14 @@ export const isBoundary = (graph: GraphType, step: StepType): boolean => {
 	);
 };
 
-/** Why a steer's answer cannot be followed at a step, or null when it can. */
+// Why a steer's answer cannot be followed at a step, or null when it can.
 export const answerFault = (
 	graph: GraphType,
 	step: StepType,
 	stepKey: string,
 	answer: SteerAnswerType,
 ): string | null => {
-	if (!answers.includes(answer?.action))
+	if (!answers.has(answer?.action))
 		return `the steer answered ${JSON.stringify(answer)} before ${stepKey}, which is not continue, skip, stop or goto`;
 	if (answer.action !== "goto") return null;
 	if (graph.depthOf(step.name) > 0)
@@ -93,7 +92,7 @@ export const answerFault = (
 	return null;
 };
 
-/** What a steer is given before a step. */
+// What a steer is given before a step.
 export const steerContextOf = (
 	graph: GraphType,
 	run: RunType,
@@ -133,7 +132,7 @@ export const steerContextOf = (
 	};
 };
 
-/** Keeps a message on a run that has not finished and does not hold it already. */
+// Keeps a message on a run that has not finished and does not hold it already.
 export const signalled = (
 	run: RunType,
 	id: string,
@@ -169,7 +168,7 @@ export const signalled = (
 	};
 };
 
-/** Ends a fan that runs in order at the branch about to start: it and every later branch are skipped, and the join runs. */
+// Ends a fan that runs in order at the branch about to start: it and every later branch are skipped, and the join runs.
 const afterFanStopped = (
 	graph: GraphType,
 	run: RunType,
@@ -196,7 +195,7 @@ const afterFanStopped = (
 	return write;
 };
 
-/** Marks the messages a steer read and follows its answer, in one write. */
+// Marks the messages a steer read and follows its answer, in one write.
 export const steered = (
 	graph: GraphType,
 	run: RunType,

@@ -33,7 +33,7 @@ const fan: StepType["flow"] = {
 	onFailure: "failRun",
 };
 
-/** Starts a run and drains it, and answers the run and the steps that ran. */
+// Starts a run and drains it, and answers the run and the steps that ran.
 const drive = async (workflow: WorkflowType, runStep: HandlerType) => {
 	const { runner, drain, ledger, ran } = createHarness(workflow, runStep);
 	await runner.start({ runId: "run-1", input: {} });

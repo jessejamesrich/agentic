@@ -58,7 +58,7 @@ const workflow = defineWorkflow({
 
 type HandlerType = (context: StepContextType) => Promise<JsonValueType>;
 
-/** One handler per step, each keeping the contract. A run below replaces one of them. */
+// One handler per step, each keeping the contract. A run below replaces one of them.
 const kept: Record<string, HandlerType> = {
 	plan: async () => ({ sections: ["hero", "pricing", "call to action"] }),
 	audit: async ({ outputs }) => ({
@@ -72,7 +72,7 @@ const kept: Record<string, HandlerType> = {
 
 type ResultType = { status: string; reason: string; attempts: string[] };
 
-/** Runs the workflow to its end, delivering a step that throws again as a queue would. */
+// Runs the workflow to its end, delivering a step that throws again as a queue would.
 const runWith = async (
 	runId: string,
 	replaced: Record<string, HandlerType>,

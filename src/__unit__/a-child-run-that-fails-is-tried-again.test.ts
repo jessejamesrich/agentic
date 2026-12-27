@@ -45,7 +45,7 @@ const publishingWith = (draft: Partial<StepType>) =>
 		],
 	});
 
-/** A handler whose `check` fails in the child runs named. */
+// A handler whose `check` fails in the child runs named.
 const failingIn =
 	(childIds: string[]) =>
 	(context: StepContextType): JsonValueType => {
@@ -62,7 +62,7 @@ const failingIn =
 		return {};
 	};
 
-/** Executes the waiting jobs of one run, and the ones they enqueue for it, leaving every other job queued. */
+// Executes the waiting jobs of one run, and the ones they enqueue for it, leaving every other job queued.
 const drainRun = async (
 	runner: RunnerType,
 	queue: DispatchType[],

@@ -54,7 +54,7 @@ const sent: RunType["messages"] = [
 	},
 ];
 
-/** A value with every object's keys sorted, since a ledger on jsonb gives keys back in its own order. */
+// A value with every object's keys sorted, since a ledger on jsonb gives keys back in its own order.
 const sortedKeys = (value: unknown): unknown => {
 	if (Array.isArray(value)) return value.map(sortedKeys);
 	if (value === null || typeof value !== "object") return value;
@@ -149,7 +149,7 @@ const checkSave = async (
 	return faults;
 };
 
-/** Every fault found in a ledger, as sentences. `idPrefix` starts the id of each run it writes. */
+// Every fault found in a ledger, as sentences. `idPrefix` starts the id of each run it writes.
 export const checkLedger = async (
 	ledger: CheckedLedgerType,
 	idPrefix = `ledger-check-${Date.now()}`,

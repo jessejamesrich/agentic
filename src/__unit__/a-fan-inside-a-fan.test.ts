@@ -26,7 +26,7 @@ const fanTo = (
 	onFailure: "failRun" | "collect" = "failRun",
 ): StepType["flow"] => ({ kind: "fan", branch, join, onFailure });
 
-/** For each section, write some options at once, then pick one. */
+// For each section, write some options at once, then pick one.
 const options = defineWorkflow({
 	name: "options",
 	version: "1",
@@ -40,7 +40,7 @@ const options = defineWorkflow({
 	],
 });
 
-/** `hero` wants two options and `pricing` three. */
+// `hero` wants two options and `pricing` three.
 const optionStep = async (context: StepContextType): Promise<JsonValueType> => {
 	if (context.step === "plan") return ["hero", "pricing"];
 	if (context.step === "brief")
@@ -148,8 +148,7 @@ describe("a redelivery inside a nested fan", () => {
 		);
 		await runner.start({ runId: "run", input: {} });
 		const kept: DispatchType[] = [];
-		// Everything runs, each option's dispatch is remembered, and the dispatch
-		// for the first section's join is dropped.
+		// Everything runs and each option's dispatch is kept, but the first section's join is dropped.
 		for (let job = queue.shift(); job; job = queue.shift()) {
 			if (job.stepKey === "pick#0") continue;
 			if (job.stepKey.startsWith("option#0#")) kept.push(job);
@@ -157,8 +156,7 @@ describe("a redelivery inside a nested fan", () => {
 		}
 		expect(ran).not.toContain("pick#0");
 		expect((await ledger.loadRun("run"))?.status).toBe("running");
-		// The queue redelivers the options, and the one that ended last
-		// dispatches the join again.
+		// The queue redelivers the options, and the one that ended last dispatches the join again.
 		for (const one of kept) await runner.execute(one);
 		await drain();
 		expect(ran.filter((one) => one === "pick#0")).toHaveLength(1);
@@ -200,8 +198,7 @@ describe("three fans deep, with a choice and a loop on the way", () => {
 				if (context.step === "lines") return ["one", "two"];
 				if (context.step === "write") {
 					writes.set(context.key, (writes.get(context.key) ?? 0) + 1);
-					// Only the first line of the first section of the first page is
-					// kept as first written.
+					// Only the first line of the first section of the first page is kept as first written.
 					if (context.key === "write#0#0#0") context.choose("kept");
 				}
 				if (context.step === "kept")
