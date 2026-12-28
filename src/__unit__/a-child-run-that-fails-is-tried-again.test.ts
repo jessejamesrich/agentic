@@ -221,7 +221,7 @@ describe("a child run that fails", () => {
 		await runner.execute(take("draft"));
 		await drainRun(runner, queue, "run/draft");
 		const woken = take("draft");
-		await expect(runner.execute(woken)).rejects.toThrow();
+		await expect(runner.execute(woken)).rejects.toThrow("run/draft is empty");
 		await runner.execute(woken);
 		await runner.execute(woken);
 		await runner.execute(woken);
@@ -257,7 +257,7 @@ describe("a child run that fails", () => {
 		await runner.execute(take("draft"));
 		await drainRun(runner, queue, "run/draft");
 		const woken = take("draft");
-		await expect(runner.execute(woken)).rejects.toThrow();
+		await expect(runner.execute(woken)).rejects.toThrow("run/draft is empty");
 		await runner.execute(woken);
 		await runner.cancel("run", "stopped by hand");
 		expect((await run()).status).toBe("cancelled");

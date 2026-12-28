@@ -15,9 +15,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { defineWorkflow, progressOf, type JsonValueType } from "../index";
+import { defineWorkflow, progressOf } from "../index";
+import type { JsonValueType } from "../index";
 
-import { createHarness, step, type HandlerType } from "./harness";
+import { createHarness, step } from "./harness";
+import type { HandlerType } from "./harness";
 
 const waiting = (keep?: "latest", maxPasses = 50) =>
 	defineWorkflow({
