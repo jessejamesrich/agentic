@@ -435,7 +435,8 @@ Four things matter, whatever the queue:
   second pass looks like a duplicate of its first, the queue drops it, and the
   run waits for a job nobody will deliver.
 - **Give the queue more deliveries than `maxAttempts`.** The engine decides when
-  a step is out of attempts. A queue that gives up first strands the run.
+  a step is out of attempts. A queue that gives up first strands the run,
+  unless it says so: `runner.giveUp(runId, reason)` (below).
 - **Remove finished jobs**, so `requeue` can enqueue a step under the same key.
   A job for a loop that keeps only its latest pass names the pass it replaces
   as `replaces`. A queue can take that pass's finished job up again rather than
@@ -521,6 +522,12 @@ step that ran out of attempts is not recoverable.
 
 `runner.cancel(runId, reason)` stops a run. A step that was already working
 when the cancel landed has its output discarded.
+
+`runner.giveUp(runId, reason)` is for a queue that can deliver the steps a run
+waits on no more, such as a job whose worker kept dying under it. Each of
+those steps fails as one out of attempts, with the reason, so the workflow's
+`onError` step runs, or the fan that collects failures takes it, or the run
+fails. It answers how many steps it gave up; 0 means the run waits on none.
 
 ## How far along a run is
 

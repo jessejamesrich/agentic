@@ -405,10 +405,11 @@ export const createRunner = (
 		}
 	};
 
-	// Runs one dispatched step. A steer that answers is followed and the step is looked at again, at most `steersLeft` more times.
+	// Runs one dispatched step. A steer that answers is followed and the step is looked at again, at most `steersLeft` more times; `undelivered` gives the step up unrun.
 	const executeStep = async (
 		dispatch: DispatchType,
 		steersLeft: number,
+		undelivered?: string,
 	): Promise<void> => {
 		const { runId, stepKey, pass } = dispatch;
 		const run = await options.loadRun(runId);
@@ -624,6 +625,25 @@ export const createRunner = (
 			step.workflow === undefined ? undefined : graphs.get(step.workflow);
 		const asked = askedOf(run.internal[childKey(recordKey)]);
 		const failedBefore = countOf(run.internal[failedChildrenKey(recordKey)]);
+
+		// A step the queue can deliver no more fails as one out of attempts; one waiting on a live child gives up the child's steps.
+		if (undelivered !== undefined) {
+			const child =
+				childGraph && asked
+					? await options.loadRun(
+							childRunIdOf(runId, recordKey, failedBefore),
+						)
+					: null;
+			if (child && !finishedStatuses.includes(child.status)) {
+				await giveUp(child.id, undelivered);
+				return;
+			}
+			if (!child) {
+				say("stepFailed", { reason: undelivered });
+				await settleFailure(undelivered);
+				return;
+			}
+		}
 		const unread = run.messages.filter((message) => message.readAt === null);
 		if (
 			graph.workflow.steerable === true &&
@@ -797,6 +817,16 @@ export const createRunner = (
 		);
 	};
 
+	// Gives up every step a run waits on, as the queue will deliver them no more, and answers how many.
+	const giveUp = async (runId: string, reason: string): Promise<number> => {
+		const run = await options.loadRun(runId);
+		const graph = run ? graphs.get(run.workflowName) : undefined;
+		if (!run || !graph) return 0;
+		const waitingOn = pendingDispatches(graph, run);
+		for (const dispatch of waitingOn) await executeStep(dispatch, 0, reason);
+		return waitingOn.length;
+	};
+
 	return {
 		start: async ({ runId, input, deadlineAt, workflow }) => {
 			const graph = graphNamed(workflow);
@@ -858,6 +888,8 @@ export const createRunner = (
 		},
 
 		cancel,
+
+		giveUp,
 
 		requeue: async (runId) => {
 			const run = await options.loadRun(runId);

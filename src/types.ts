@@ -333,6 +333,7 @@ export type RunnerType = {
 		options?: { deadlineAt?: string | null },
 	) => Promise<boolean>;
 	cancel: (runId: string, reason: string) => Promise<void>;
+	giveUp: (runId: string, reason: string) => Promise<number>;
 	requeue: (runId: string) => Promise<number>;
 	retryDelayMs: (
 		stepKey: string,
