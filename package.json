@@ -1,6 +1,6 @@
 {
 	"name": "@jessejamesrich/agentic",
-	"version": "1.261.6",
+	"version": "1.261.7",
 	"type": "module",
 	"private": true,
 	"description": "Durable execution for multi-step pipelines: a declared graph, a position that survives the process, and steps that run once.",
@@ -37,14 +37,14 @@
 	},
 	"devDependencies": {
 		"@google/genai": "^3.6.1",
+		"@types/node": "^22.10.2",
 		"@types/pg": "^8.20.0",
 		"bullmq": "^5.76.9",
 		"ioredis": "^5.10.1",
 		"pg": "^8.20.0",
 		"tsx": "^4.23.16",
 		"typescript": "^5.3.3",
-		"vitest": "^3.2.7",
-		"@types/node": "^20.0.0"
+		"vitest": "^5.1.2"
 	},
 	"license": "MIT",
 	"engines": {
