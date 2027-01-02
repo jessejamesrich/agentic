@@ -73,7 +73,7 @@ export type FinishedStepType = {
 
 // The job that wakes the step waiting on a run that is over, when another run started it.
 const parentDispatch = (run: RunType): DispatchType[] =>
-	run.parent ? [{ ...run.parent }] : [];
+	run.parent ? [{ ...run.parent, wake: true }] : [];
 
 // The job that wakes a parent's waiting step again, for a run that is over, so a redelivery can replace a lost one.
 export const parentWake = (run: RunType): DispatchType[] =>

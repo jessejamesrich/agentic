@@ -244,6 +244,7 @@ export type DispatchType = {
 	pass: string;
 	delayMs?: number;
 	replaces?: string;
+	wake?: boolean;
 };
 
 // How one branch of a fan ended, as its join sees it.
